@@ -1687,7 +1687,7 @@ export default function PetugasGatePage() {
           if (!open) setHoldAlertResult(null);
         }}
       >
-        <DialogContent className="max-w-lg border-red-300">
+        <DialogContent className="max-w-xl border-red-300">
           <DialogHeader>
             <div className="mb-1 flex size-11 items-center justify-center rounded-lg bg-red-100 text-destructive">
               <ShieldAlert className="size-6" aria-hidden="true" />
@@ -1704,25 +1704,25 @@ export default function PetugasGatePage() {
           {holdAlertResult && (
             <div className="space-y-4">
               <div className="grid grid-cols-1 gap-3 rounded-lg border border-red-200 bg-red-50/70 p-4 sm:grid-cols-2">
-                <div>
+                <div className="min-w-0">
                   <p className="text-xs font-medium text-red-900">
                     Plat pada Karcis Masuk
                   </p>
-                  <p className="mt-0.5 font-mono text-lg font-bold text-primary tabular-nums">
+                  <p className="mt-0.5 break-words font-mono text-lg font-bold text-primary tabular-nums">
                     {holdAlertResult.plat_masuk}
                   </p>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-xs font-medium text-red-900">
                     Plat ANPR Gerbang Keluar
                   </p>
-                  <p className="mt-0.5 font-mono text-lg font-bold text-destructive tabular-nums">
+                  <p className="mt-0.5 break-words font-mono text-lg font-bold text-destructive tabular-nums">
                     {holdAlertResult.plat_keluar}
                   </p>
                 </div>
               </div>
 
-              <div className="rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+              <div className="break-words rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
                 Tiket <strong>{holdAlertResult.kode_tiket}</strong> otomatis
                 ditandai <strong>ANOMALI</strong>. Entri pelanggaran
                 (anti_ghost_mismatch) dan insiden telah dicatat ke database.
@@ -1730,20 +1730,20 @@ export default function PetugasGatePage() {
             </div>
           )}
 
-          <DialogFooter className="flex-col gap-2 sm:flex-row">
+          <DialogFooter className="flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
             <Button
               type="button"
               variant="outline"
               disabled
-              className="min-h-11 border-red-200 text-destructive opacity-100"
+              className="h-auto min-h-11 w-full whitespace-normal border-red-200 py-2 text-center text-destructive opacity-100 sm:w-auto"
             >
-              <Lock className="size-4" aria-hidden="true" />
+              <Lock className="size-4 shrink-0" aria-hidden="true" />
               <span>Buka Palang Terkunci (HOLD_GATE)</span>
             </Button>
             <Button
               type="button"
               variant="destructive"
-              className="min-h-11"
+              className="h-auto min-h-11 w-full whitespace-normal py-2 text-center sm:w-auto"
               onClick={() => {
                 if (holdAlertResult) {
                   handleOpenResolveById(holdAlertResult.id_transaksi);
@@ -1782,29 +1782,29 @@ export default function PetugasGatePage() {
           {resolveTarget && (
             <div className="space-y-4">
               <dl className="grid grid-cols-1 gap-3 rounded-lg border border-border bg-muted/40 p-4 text-sm sm:grid-cols-2">
-                <div>
+                <div className="min-w-0">
                   <dt className="text-xs text-muted-foreground">Plat Masuk</dt>
-                  <dd className="font-mono font-bold text-primary tabular-nums">
+                  <dd className="break-words font-mono font-bold text-primary tabular-nums">
                     {resolveTarget.plat_masuk}
                   </dd>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <dt className="text-xs text-muted-foreground">
                     Plat ANPR Keluar
                   </dt>
-                  <dd className="font-mono font-bold text-destructive tabular-nums">
+                  <dd className="break-words font-mono font-bold text-destructive tabular-nums">
                     {resolveTarget.plat_keluar ?? '-'}
                   </dd>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <dt className="text-xs text-muted-foreground">Area Parkir</dt>
-                  <dd className="font-medium text-foreground">
+                  <dd className="break-words font-medium text-foreground">
                     {resolveTarget.area?.nama ?? 'Area Kampus'}
                   </dd>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <dt className="text-xs text-muted-foreground">Waktu Masuk</dt>
-                  <dd className="font-medium text-foreground tabular-nums">
+                  <dd className="break-words font-medium text-foreground tabular-nums">
                     {formatTanggalWIB(resolveTarget.waktu_masuk)}
                   </dd>
                 </div>
@@ -1844,16 +1844,16 @@ export default function PetugasGatePage() {
             </div>
           )}
 
-          <DialogFooter className="flex-col gap-2 sm:flex-row">
+          <DialogFooter className="flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
             <Button
               type="button"
               variant="outline"
               disabled={resolveAnomalyMutation.isPending}
               onClick={() => handleSubmitResolve(false)}
-              className="min-h-11"
+              className="h-auto min-h-11 w-full whitespace-normal py-2 text-center sm:w-auto"
             >
               {resolveAnomalyMutation.isPending && (
-                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />
               )}
               <span>Lanjutkan ke Pembayaran</span>
             </Button>
@@ -1862,10 +1862,10 @@ export default function PetugasGatePage() {
               variant="navy"
               disabled={resolveAnomalyMutation.isPending}
               onClick={() => handleSubmitResolve(true)}
-              className="min-h-11"
+              className="h-auto min-h-11 w-full whitespace-normal py-2 text-center sm:w-auto"
             >
               {resolveAnomalyMutation.isPending && (
-                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />
               )}
               <span>Tutup Transaksi &amp; Bebaskan Slot</span>
             </Button>

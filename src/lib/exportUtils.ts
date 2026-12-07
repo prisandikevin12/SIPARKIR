@@ -1,6 +1,13 @@
+import ExcelJS, {
+  type Alignment,
+  type Borders,
+  type CellValue,
+  type FillPattern,
+  type Row,
+  type Worksheet,
+} from 'exceljs';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import * as XLSX from 'xlsx';
 import { formatRupiah, formatTanggalWIB } from '@/lib/formatters';
 
 export interface ReportKpiSummary {
@@ -67,6 +74,54 @@ type JsPdfWithLastTable = jsPDF & {
   };
 };
 
+type ColumnFormatKind = 'text' | 'center' | 'integer' | 'rupiah';
+
+interface DataRowOptions {
+  bold?: boolean;
+  cellFormats?: Partial<Record<number, ColumnFormatKind>>;
+}
+
+const DEEP_NAVY = 'FF0F294A';
+const SUBTITLE_BG = 'FFEFF4FA';
+const ZEBRA_BG = 'FFF6F8FB';
+const WHITE = 'FFFFFFFF';
+const TEXT_DARK = 'FF0F172A';
+const BORDER_GRAY = 'FFD1D5DB';
+
+const RUPIAH_NUM_FMT = '"Rp"#,##0';
+const INT_NUM_FMT = '#,##0';
+
+const THIN_BORDER: Partial<Borders> = {
+  top: { style: 'thin', color: { argb: BORDER_GRAY } },
+  left: { style: 'thin', color: { argb: BORDER_GRAY } },
+  bottom: { style: 'thin', color: { argb: BORDER_GRAY } },
+  right: { style: 'thin', color: { argb: BORDER_GRAY } },
+};
+
+const SOLID_NAVY_FILL: FillPattern = {
+  type: 'pattern',
+  pattern: 'solid',
+  fgColor: { argb: DEEP_NAVY },
+};
+
+const SOLID_SUBTITLE_FILL: FillPattern = {
+  type: 'pattern',
+  pattern: 'solid',
+  fgColor: { argb: SUBTITLE_BG },
+};
+
+const SOLID_ZEBRA_FILL: FillPattern = {
+  type: 'pattern',
+  pattern: 'solid',
+  fgColor: { argb: ZEBRA_BG },
+};
+
+const SOLID_WHITE_FILL: FillPattern = {
+  type: 'pattern',
+  pattern: 'solid',
+  fgColor: { argb: WHITE },
+};
+
 function getNextTableY(doc: jsPDF, fallbackY: number): number {
   const lastY = (doc as JsPdfWithLastTable).lastAutoTable?.finalY;
   return typeof lastY === 'number' ? lastY + 8 : fallbackY;
@@ -76,6 +131,190 @@ function buildFileSlug(periodSlug: string, generatedAt: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   const stamp = `${generatedAt.getFullYear()}${pad(generatedAt.getMonth() + 1)}${pad(generatedAt.getDate())}-${pad(generatedAt.getHours())}${pad(generatedAt.getMinutes())}`;
   return `SIPARKIR-Laporan-${periodSlug}-${stamp}`;
+}
+
+function toColumnLetter(colNumber: number): string {
+  let num = colNumber;
+  let result = '';
+  while (num > 0) {
+    const rem = (num - 1) % 26;
+    result = String.fromCharCode(65 + rem) + result;
+    num = Math.floor((num - 1) / 26);
+  }
+  return result;
+}
+
+function addLetterhead(
+  sheet: Worksheet,
+  colCount: number,
+  payload: ExecutiveReportPayload,
+): void {
+  const lastCol = toColumnLetter(colCount);
+
+  const titleRow = sheet.getRow(1);
+  titleRow.height = 28;
+  titleRow.getCell(1).value =
+    'LAPORAN PENGELOLAAN PARKIR KAMPUS — SIPARKIR UNIVERSITAS ESA UNGGUL';
+  sheet.mergeCells(`A1:${lastCol}1`);
+  for (let col = 1; col <= colCount; col += 1) {
+    const cell = titleRow.getCell(col);
+    cell.fill = SOLID_NAVY_FILL;
+    cell.font = {
+      name: 'Calibri',
+      size: 13,
+      bold: true,
+      color: { argb: WHITE },
+    };
+    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+  }
+
+  const subtitleRow = sheet.getRow(2);
+  subtitleRow.height = 20;
+  subtitleRow.getCell(1).value = `Periode: ${payload.periodLabel}  |  Waktu Cetak: ${formatTanggalWIB(payload.generatedAt, { includeSeconds: true })}`;
+  sheet.mergeCells(`A2:${lastCol}2`);
+  for (let col = 1; col <= colCount; col += 1) {
+    const cell = subtitleRow.getCell(col);
+    cell.fill = SOLID_SUBTITLE_FILL;
+    cell.font = {
+      name: 'Calibri',
+      size: 10,
+      italic: true,
+      color: { argb: DEEP_NAVY },
+    };
+    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    cell.border = {
+      bottom: { style: 'medium', color: { argb: DEEP_NAVY } },
+    };
+  }
+
+  const spacerRow = sheet.getRow(3);
+  spacerRow.height = 8;
+}
+
+function styleHeaderRow(row: Row, colCount: number): void {
+  row.height = 24;
+  for (let col = 1; col <= colCount; col += 1) {
+    const cell = row.getCell(col);
+    cell.fill = SOLID_NAVY_FILL;
+    cell.font = {
+      name: 'Calibri',
+      size: 10.5,
+      bold: true,
+      color: { argb: WHITE },
+    };
+    cell.alignment = {
+      horizontal: 'center',
+      vertical: 'middle',
+      wrapText: true,
+    };
+    cell.border = THIN_BORDER;
+  }
+}
+
+function getAlignmentForFormat(format: ColumnFormatKind): Partial<Alignment> {
+  if (format === 'rupiah' || format === 'integer') {
+    return { horizontal: 'right', vertical: 'middle' };
+  }
+  if (format === 'center') {
+    return { horizontal: 'center', vertical: 'middle' };
+  }
+  return { horizontal: 'left', vertical: 'middle', wrapText: true };
+}
+
+function styleDataRow(
+  row: Row,
+  colCount: number,
+  dataIndex: number,
+  colFormats: ColumnFormatKind[],
+  options?: DataRowOptions,
+): void {
+  row.height = 20;
+  const fill = dataIndex % 2 === 1 ? SOLID_ZEBRA_FILL : SOLID_WHITE_FILL;
+
+  for (let col = 1; col <= colCount; col += 1) {
+    const cell = row.getCell(col);
+    const format = options?.cellFormats?.[col] ?? colFormats[col - 1] ?? 'text';
+
+    cell.fill = fill;
+    cell.border = THIN_BORDER;
+    cell.font = {
+      name: 'Calibri',
+      size: 10,
+      bold: options?.bold ?? false,
+      color: { argb: TEXT_DARK },
+    };
+    cell.alignment = getAlignmentForFormat(format);
+
+    if (format === 'rupiah') {
+      cell.numFmt = RUPIAH_NUM_FMT;
+    } else if (format === 'integer') {
+      cell.numFmt = INT_NUM_FMT;
+    }
+  }
+}
+
+function measureCellDisplayLength(value: CellValue, numFmt?: string): number {
+  if (value === null || value === undefined) return 0;
+
+  if (typeof value === 'number') {
+    if (numFmt && numFmt.includes('Rp')) {
+      return formatRupiah(value).length;
+    }
+    return new Intl.NumberFormat('id-ID').format(value).length;
+  }
+
+  if (typeof value === 'string') {
+    return value
+      .split('\n')
+      .reduce((longest, line) => Math.max(longest, line.length), 0);
+  }
+
+  if (value instanceof Date) {
+    return formatTanggalWIB(value, { includeSeconds: true }).length;
+  }
+
+  return String(value).length;
+}
+
+function autoFitColumns(
+  sheet: Worksheet,
+  colCount: number,
+  headerStartRow = 4,
+  minTotalWidth = 74,
+): void {
+  const widths: number[] = Array.from({ length: colCount }, () => 12);
+
+  for (let col = 1; col <= colCount; col += 1) {
+    let maxLen = 0;
+
+    sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+      if (rowNumber < headerStartRow) return;
+      const cell = row.getCell(col);
+      if (cell.isMerged && cell.master !== cell) return;
+      const len = measureCellDisplayLength(cell.value, cell.numFmt);
+      if (len > maxLen) {
+        maxLen = len;
+      }
+    });
+
+    if (maxLen > 70) {
+      widths[col - 1] = 75;
+    } else {
+      widths[col - 1] = Math.max(maxLen + 5, 12);
+    }
+  }
+
+  const totalWidth = widths.reduce((sum, w) => sum + w, 0);
+  if (totalWidth < minTotalWidth && colCount > 0) {
+    const extraPerCol = Math.ceil((minTotalWidth - totalWidth) / colCount);
+    for (let i = 0; i < widths.length; i += 1) {
+      widths[i] += extraPerCol;
+    }
+  }
+
+  for (let col = 1; col <= colCount; col += 1) {
+    sheet.getColumn(col).width = widths[col - 1];
+  }
 }
 
 export function exportReportToPdf(payload: ExecutiveReportPayload): void {
@@ -219,128 +458,288 @@ export function exportReportToPdf(payload: ExecutiveReportPayload): void {
   doc.save(`${buildFileSlug(payload.periodSlug, payload.generatedAt)}.pdf`);
 }
 
-export function exportReportToExcel(payload: ExecutiveReportPayload): void {
-  const wb = XLSX.utils.book_new();
+export async function exportReportToExcel(
+  payload: ExecutiveReportPayload,
+): Promise<void> {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'SIPARKIR Universitas Esa Unggul';
+  workbook.created = payload.generatedAt;
 
-  // Sheet 1: Ringkasan
-  const summaryRows = [
+  // =========================================================================
+  // Sheet 1: Ringkasan (4 Kolom: A-D)
+  // =========================================================================
+  const wsSummary = workbook.addWorksheet('Ringkasan');
+  addLetterhead(wsSummary, 4, payload);
+
+  const summaryHeaderRow = wsSummary.getRow(4);
+  summaryHeaderRow.values = ['Kategori', 'Indikator', 'Keterangan', 'Nilai / Nominal'];
+  styleHeaderRow(summaryHeaderRow, 4);
+
+  const summaryEntries: Array<{
+    values: [string, string, string, string | number];
+    options?: DataRowOptions;
+  }> = [
     {
-      Bagian: 'Identitas Laporan',
-      Keterangan: 'SIPARKIR Universitas Esa Unggul (Kebon Jeruk)',
-      Nilai: payload.periodLabel,
+      values: [
+        'Identitas',
+        'Institusi',
+        'SIPARKIR Universitas Esa Unggul (Kebon Jeruk)',
+        payload.periodLabel,
+      ],
     },
     {
-      Bagian: 'Waktu Cetak',
-      Keterangan: 'Zona Waktu WIB',
-      Nilai: formatTanggalWIB(payload.generatedAt, { includeSeconds: true }),
+      values: [
+        'Identitas',
+        'Waktu Cetak',
+        'Zona Waktu Indonesia Barat (WIB)',
+        formatTanggalWIB(payload.generatedAt, { includeSeconds: true }),
+      ],
     },
     {
-      Bagian: 'KPI Okupansi',
-      Keterangan: 'Slot Terisi / Kapasitas Saat Ini',
-      Nilai: `${payload.kpi.okupansiPersen}% (${payload.kpi.totalTerisi}/${payload.kpi.totalKapasitas})`,
+      values: [
+        'Okupansi',
+        'Okupansi Saat Ini',
+        'Slot Terisi / Total Kapasitas Kampus',
+        `${payload.kpi.okupansiPersen}% (${payload.kpi.totalTerisi}/${payload.kpi.totalKapasitas} slot)`,
+      ],
     },
     {
-      Bagian: 'KPI Transaksi',
-      Keterangan: 'Total Transaksi (Selesai / Anomali)',
-      Nilai: `${payload.kpi.totalTransaksi} (${payload.kpi.transaksiSelesai} selesai, ${payload.kpi.transaksiAnomali} anomali)`,
+      values: [
+        'Operasional',
+        'Total Transaksi',
+        'Selesai / Anomali Anti-Ghost Ticket',
+        `${payload.kpi.totalTransaksi} (${payload.kpi.transaksiSelesai} selesai, ${payload.kpi.transaksiAnomali} anomali)`,
+      ],
     },
     {
-      Bagian: 'Pendapatan Total',
-      Keterangan: 'Akumulasi Pembayaran Lunas',
-      Nilai: payload.kpi.totalPendapatan,
+      values: [
+        'Keuangan',
+        'Pendapatan Total',
+        'Akumulasi Pembayaran Lunas',
+        payload.kpi.totalPendapatan,
+      ],
+      options: { bold: true, cellFormats: { 4: 'rupiah' } },
     },
     {
-      Bagian: 'Pendapatan QRIS Sandbox',
-      Keterangan: 'Pembayaran Non-Tunai QRIS',
-      Nilai: payload.kpi.pendapatanQris,
+      values: [
+        'Keuangan',
+        'Pendapatan QRIS Sandbox',
+        'Pembayaran Non-Tunai QRIS',
+        payload.kpi.pendapatanQris,
+      ],
+      options: { cellFormats: { 4: 'rupiah' } },
     },
     {
-      Bagian: 'Pendapatan Tunai',
-      Keterangan: 'Konfirmasi Tunai Pos Petugas',
-      Nilai: payload.kpi.pendapatanTunai,
+      values: [
+        'Keuangan',
+        'Pendapatan Tunai',
+        'Konfirmasi Tunai di Pos Petugas',
+        payload.kpi.pendapatanTunai,
+      ],
+      options: { cellFormats: { 4: 'rupiah' } },
     },
     {
-      Bagian: 'Penukaran Eco-Point',
-      Keterangan: 'Transaksi Gratis Poin (Rp0)',
-      Nilai: payload.kpi.transaksiGratisEcoPoint,
+      values: [
+        'Eco-Point',
+        'Parkir Gratis Eco-Point',
+        'Transaksi Penukaran Poin (Tarif Rp0)',
+        `${payload.kpi.transaksiGratisEcoPoint} transaksi`,
+      ],
     },
     {
-      Bagian: 'Kepatuhan',
-      Keterangan: 'Pelanggaran / Sanksi Aktif',
-      Nilai: `${payload.kpi.totalPelanggaran} pelanggaran / ${payload.kpi.sanksiAktif} sanksi aktif`,
+      values: [
+        'Kepatuhan',
+        'Pelanggaran & Sanksi',
+        'Total Pelanggaran / Sanksi Aktif',
+        `${payload.kpi.totalPelanggaran} pelanggaran / ${payload.kpi.sanksiAktif} sanksi aktif`,
+      ],
     },
-    ...payload.areas.map((a) => ({
-      Bagian: `Area: ${a.nama}`,
-      Keterangan: `${a.jenis} (${a.status}) - Tarif ${formatRupiah(a.tarifFlat)}`,
-      Nilai: `${a.slotTerisi}/${a.kapasitas} (${a.okupansiPersen}%)`,
-    })),
   ];
 
-  const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
-  XLSX.utils.book_append_sheet(wb, wsSummary, 'Ringkasan');
+  const summaryBaseFormats: ColumnFormatKind[] = ['text', 'text', 'text', 'text'];
+  summaryEntries.forEach((entry, idx) => {
+    const row = wsSummary.getRow(5 + idx);
+    row.values = entry.values;
+    styleDataRow(row, 4, idx, summaryBaseFormats, entry.options);
+  });
 
-  // Sheet 2: Transaksi
+  // Spacer sebelum sub-tabel area parkir (baris 14)
+  wsSummary.getRow(14).height = 10;
+
+  // Sub-tabel Area Parkir (baris 15+)
+  const areaHeaderRow = wsSummary.getRow(15);
+  areaHeaderRow.values = [
+    'Area Parkir',
+    'Jenis & Status',
+    'Okupansi (Terisi / Kapasitas)',
+    'Tarif Flat (Rp)',
+  ];
+  styleHeaderRow(areaHeaderRow, 4);
+
+  const areaColFormats: ColumnFormatKind[] = ['text', 'text', 'center', 'rupiah'];
+  if (payload.areas.length > 0) {
+    payload.areas.forEach((area, idx) => {
+      const row = wsSummary.getRow(16 + idx);
+      row.values = [
+        area.nama,
+        `${area.jenis} (${area.status})`,
+        `${area.slotTerisi}/${area.kapasitas} (${area.okupansiPersen}%)`,
+        area.tarifFlat,
+      ];
+      styleDataRow(row, 4, idx, areaColFormats);
+    });
+  } else {
+    const emptyAreaRow = wsSummary.getRow(16);
+    emptyAreaRow.values = ['-', 'Belum ada area parkir terdaftar', '0/0 (0%)', 0];
+    styleDataRow(emptyAreaRow, 4, 0, areaColFormats);
+  }
+
+  wsSummary.views = [{ state: 'frozen', ySplit: 4 }];
+  autoFitColumns(wsSummary, 4, 4);
+
+  // =========================================================================
+  // Sheet 2: Transaksi (10 Kolom: A-J)
+  // =========================================================================
+  const wsTransactions = workbook.addWorksheet('Transaksi');
+  addLetterhead(wsTransactions, 10, payload);
+
+  const txHeaderRow = wsTransactions.getRow(4);
+  txHeaderRow.values = [
+    'Kode Tiket',
+    'Plat Masuk',
+    'Plat Keluar',
+    'Area Parkir',
+    'Waktu Masuk (WIB)',
+    'Waktu Keluar (WIB)',
+    'Tarif (Rp)',
+    'Poin Digunakan',
+    'Poin Didapat',
+    'Status',
+  ];
+  styleHeaderRow(txHeaderRow, 10);
+
+  const txColFormats: ColumnFormatKind[] = [
+    'center',
+    'center',
+    'center',
+    'text',
+    'text',
+    'text',
+    'rupiah',
+    'integer',
+    'integer',
+    'center',
+  ];
+
   const txRows =
     payload.transactions.length > 0
-      ? payload.transactions.map((t) => ({
-          Kode_Tiket: t.kodeTiket,
-          Plat_Masuk: t.platMasuk,
-          Plat_Keluar: t.platKeluar,
-          Area_Parkir: t.area,
-          Waktu_Masuk_WIB: t.waktuMasuk,
-          Waktu_Keluar_WIB: t.waktuKeluar,
-          Tarif_Rp: t.tarif,
-          Poin_Digunakan: t.poinDigunakan,
-          Poin_Didapat: t.poinDidapat,
-          Status: t.status,
-        }))
+      ? payload.transactions.map((t) => [
+          t.kodeTiket,
+          t.platMasuk,
+          t.platKeluar,
+          t.area,
+          t.waktuMasuk,
+          t.waktuKeluar,
+          t.tarif,
+          t.poinDigunakan,
+          t.poinDidapat,
+          t.status,
+        ])
       : [
-          {
-            Kode_Tiket: '-',
-            Plat_Masuk: '-',
-            Plat_Keluar: '-',
-            Area_Parkir: 'Tidak ada data transaksi pada periode ini',
-            Waktu_Masuk_WIB: '-',
-            Waktu_Keluar_WIB: '-',
-            Tarif_Rp: 0,
-            Poin_Digunakan: 0,
-            Poin_Didapat: 0,
-            Status: '-',
-          },
+          [
+            '-',
+            '-',
+            '-',
+            'Tidak ada data transaksi pada periode ini',
+            '-',
+            '-',
+            0,
+            0,
+            0,
+            '-',
+          ],
         ];
 
-  const wsTransactions = XLSX.utils.json_to_sheet(txRows);
-  XLSX.utils.book_append_sheet(wb, wsTransactions, 'Transaksi');
+  txRows.forEach((values, idx) => {
+    const row = wsTransactions.getRow(5 + idx);
+    row.values = values;
+    styleDataRow(row, 10, idx, txColFormats);
+  });
 
-  // Sheet 3: Pelanggaran
+  wsTransactions.views = [{ state: 'frozen', ySplit: 4 }];
+  autoFitColumns(wsTransactions, 10, 4);
+
+  // =========================================================================
+  // Sheet 3: Pelanggaran (7 Kolom: A-G)
+  // =========================================================================
+  const wsViolations = workbook.addWorksheet('Pelanggaran');
+  addLetterhead(wsViolations, 7, payload);
+
+  const violHeaderRow = wsViolations.getRow(4);
+  violHeaderRow.values = [
+    'Waktu (WIB)',
+    'Plat Nomor',
+    'Jenis Pelanggaran',
+    'Lokasi',
+    'Poin Pelanggaran',
+    'Petugas Pencatat',
+    'Keterangan',
+  ];
+  styleHeaderRow(violHeaderRow, 7);
+
+  const violColFormats: ColumnFormatKind[] = [
+    'text',
+    'center',
+    'text',
+    'text',
+    'integer',
+    'text',
+    'text',
+  ];
+
   const violationRows =
     payload.violations.length > 0
-      ? payload.violations.map((v) => ({
-          Waktu_WIB: v.waktu,
-          Plat_Nomor: v.platNomor,
-          Jenis_Pelanggaran: v.jenis,
-          Lokasi: v.lokasi,
-          Poin_Pelanggaran: v.poin,
-          Petugas_Pencatat: v.petugas,
-          Keterangan: v.keterangan,
-        }))
+      ? payload.violations.map((v) => [
+          v.waktu,
+          v.platNomor,
+          v.jenis,
+          v.lokasi,
+          v.poin,
+          v.petugas,
+          v.keterangan,
+        ])
       : [
-          {
-            Waktu_WIB: '-',
-            Plat_Nomor: '-',
-            Jenis_Pelanggaran: 'Tidak ada pelanggaran pada periode ini',
-            Lokasi: '-',
-            Poin_Pelanggaran: 0,
-            Petugas_Pencatat: '-',
-            Keterangan: '-',
-          },
+          [
+            '-',
+            '-',
+            'Tidak ada pelanggaran pada periode ini',
+            '-',
+            0,
+            '-',
+            '-',
+          ],
         ];
 
-  const wsViolations = XLSX.utils.json_to_sheet(violationRows);
-  XLSX.utils.book_append_sheet(wb, wsViolations, 'Pelanggaran');
+  violationRows.forEach((values, idx) => {
+    const row = wsViolations.getRow(5 + idx);
+    row.values = values;
+    styleDataRow(row, 7, idx, violColFormats);
+  });
 
-  XLSX.writeFile(
-    wb,
-    `${buildFileSlug(payload.periodSlug, payload.generatedAt)}.xlsx`,
-  );
+  wsViolations.views = [{ state: 'frozen', ySplit: 4 }];
+  autoFitColumns(wsViolations, 7, 4);
+
+  // Unduh sebagai file .xlsx di browser
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${buildFileSlug(payload.periodSlug, payload.generatedAt)}.xlsx`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

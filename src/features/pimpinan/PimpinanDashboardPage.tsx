@@ -141,6 +141,7 @@ function toWibShortLabel(dayKey: string): string {
 
 export default function PimpinanDashboardPage() {
   const [period, setPeriod] = useState<PeriodKey>('7d');
+  const [isExportingExcel, setIsExportingExcel] = useState(false);
   const { areas, summary, isLoading: isSlotsLoading } = useRealtimeSlots();
 
   const txQuery = useQuery<ExecTransactionRow[]>({
@@ -392,9 +393,20 @@ export default function PimpinanDashboardPage() {
     toast.success(`Laporan PDF (${periodLabel}) berhasil diunduh.`);
   };
 
-  const handleExportExcel = () => {
-    exportReportToExcel(buildReportPayload());
-    toast.success(`Laporan Excel (.xlsx) (${periodLabel}) berhasil diunduh.`);
+  const handleExportExcel = async () => {
+    setIsExportingExcel(true);
+    try {
+      await exportReportToExcel(buildReportPayload());
+      toast.success(`Laporan Excel (.xlsx) (${periodLabel}) berhasil diunduh.`);
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : 'Gagal menyiapkan file Excel (.xlsx).',
+      );
+    } finally {
+      setIsExportingExcel(false);
+    }
   };
 
   const isLoadingAny =
@@ -457,12 +469,16 @@ export default function PimpinanDashboardPage() {
           <Button
             type="button"
             variant="navy"
-            disabled={isLoadingAny}
-            onClick={handleExportExcel}
+            disabled={isLoadingAny || isExportingExcel}
+            onClick={() => {
+              void handleExportExcel();
+            }}
             className="min-h-11"
           >
             <FileSpreadsheet className="size-4" aria-hidden="true" />
-            <span>Ekspor Excel (.xlsx)</span>
+            <span>
+              {isExportingExcel ? 'Menyiapkan Excel...' : 'Ekspor Excel (.xlsx)'}
+            </span>
           </Button>
 
           <Button
