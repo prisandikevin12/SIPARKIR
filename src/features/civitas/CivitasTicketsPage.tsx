@@ -1,20 +1,25 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   Clock3,
   Eye,
+  Gift,
   History,
+  LockOpen,
   QrCode,
   RefreshCw,
   Search,
   ShieldAlert,
   Ticket,
 } from 'lucide-react';
+import { toast } from 'sonner';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { EntryCapturePreview } from '@/components/shared/EntryCapturePreview';
 import { QrTicketCard } from '@/components/shared/QrTicketCard';
+import { QrisPaymentModal } from '@/components/shared/QrisPaymentModal';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -46,6 +51,7 @@ import {
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/useAuth';
+import { useSystemSettings } from '@/hooks/useSystemSettings';
 import {
   formatDurasiParkir,
   formatRupiah,
@@ -56,14 +62,17 @@ import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import {
   JENIS_KENDARAAN_LABELS,
+  METODE_PEMBAYARAN_LABELS,
+  type ConfirmPaymentResult,
   type TransaksiWithRelations,
 } from '@/types/domain';
 
 type TicketFilterTab = 'semua' | 'aktif' | 'selesai' | 'anomali';
 
 export default function CivitasTicketsPage() {
-  const { user } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
   const qc = useQueryClient();
+  const { settings } = useSystemSettings();
   const userId = user?.id ?? '';
 
   const [filterTab, setFilterTab] = useState<TicketFilterTab>('semua');
@@ -71,9 +80,28 @@ export default function CivitasTicketsPage() {
   const [selectedTx, setSelectedTx] = useState<TransaksiWithRelations | null>(
     null,
   );
+  const [qrisModalOpen, setQrisModalOpen] = useState(false);
+  const [confirmRedeemOpen, setConfirmRedeemOpen] = useState(false);
+  const [paymentReceipt, setPaymentReceipt] =
+    useState<ConfirmPaymentResult | null>(null);
   const [realtimeStatus, setRealtimeStatus] = useState<
     'connecting' | 'live' | 'disconnected'
   >(isSupabaseConfigured ? 'connecting' : 'disconnected');
+
+  const meQuery = useQuery({
+    queryKey: queryKeys.pengguna.me(userId || 'anon'),
+    enabled: isSupabaseConfigured && Boolean(userId),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('pengguna')
+        .select('id_pengguna, eco_points')
+        .eq('id_pengguna', userId)
+        .single();
+
+      if (error) throw new Error(error.message);
+      return data;
+    },
+  });
 
   const historyQuery = useQuery<TransaksiWithRelations[]>({
     queryKey: queryKeys.transaksi.history(userId || 'anon'),
@@ -112,6 +140,8 @@ export default function CivitasTicketsPage() {
         { event: '*', schema: 'public', table: 'transaksi_parkir' },
         () => {
           void qc.invalidateQueries({ queryKey: queryKeys.transaksi.all });
+          void qc.invalidateQueries({ queryKey: queryKeys.pengguna.me(userId) });
+          void refreshProfile();
         },
       )
       .subscribe((status) => {
@@ -131,7 +161,45 @@ export default function CivitasTicketsPage() {
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [qc, userId]);
+  }, [qc, refreshProfile, userId]);
+
+  const handlePaymentSuccess = (receipt: ConfirmPaymentResult) => {
+    setPaymentReceipt(receipt);
+    void qc.invalidateQueries({ queryKey: queryKeys.transaksi.all });
+    void qc.invalidateQueries({ queryKey: queryKeys.areaParkir });
+    void qc.invalidateQueries({ queryKey: queryKeys.pengguna.me(userId) });
+    void qc.invalidateQueries({ queryKey: queryKeys.notifikasi.mine(userId) });
+    void refreshProfile();
+  };
+
+  const redeemEcoMutation = useMutation({
+    mutationFn: async (idTransaksi: string) => {
+      const { data, error } = await supabase.rpc('rpc_confirm_payment', {
+        p_id_transaksi: idTransaksi,
+        p_metode: 'eco_point',
+        p_pakai_eco_point: true,
+      });
+
+      if (error) throw new Error(error.message);
+      return data as unknown as ConfirmPaymentResult;
+    },
+    onSuccess: (receipt) => {
+      setConfirmRedeemOpen(false);
+      handlePaymentSuccess(receipt);
+      toast.success(
+        `Berhasil menukar ${receipt.poin_digunakan} Eco-Point. Tagihan menjadi Rp0.`,
+      );
+    },
+    onError: (err) => {
+      setConfirmRedeemOpen(false);
+      toast.error(
+        err instanceof Error ? err.message : 'Gagal menukar Eco-Point.',
+      );
+    },
+  });
+
+  const ecoPoints = meQuery.data?.eco_points ?? profile?.eco_points ?? 0;
+  const ecoThreshold = settings.ecoPointRedeemThreshold;
 
   const transactions = historyQuery.data ?? [];
 
@@ -239,6 +307,36 @@ export default function CivitasTicketsPage() {
       </div>
 
       {/* Bagian Karcis Aktif Saat Ini */}
+      {paymentReceipt && (
+        <Alert variant="success">
+          <LockOpen className="size-4" aria-hidden="true" />
+          <AlertTitle>
+            Pembayaran Berhasil ({paymentReceipt.gate_action}) ·{' '}
+            {paymentReceipt.kode_tiket}
+          </AlertTitle>
+          <AlertDescription className="mt-1 space-y-1 tabular-nums">
+            <p>
+              Metode:{' '}
+              <strong>
+                {METODE_PEMBAYARAN_LABELS[paymentReceipt.metode]}
+              </strong>{' '}
+              · Dibayar:{' '}
+              <strong>{formatRupiah(paymentReceipt.jumlah_dibayar)}</strong>
+              {paymentReceipt.poin_digunakan > 0
+                ? ` · Ditukar ${paymentReceipt.poin_digunakan} Eco-Point`
+                : ''}
+              {paymentReceipt.poin_didapat > 0
+                ? ` · Bonus +${paymentReceipt.poin_didapat} Eco-Point EV`
+                : ''}
+            </p>
+            <p className="text-xs">
+              Saldo Eco-Point terbaru: {paymentReceipt.saldo_eco_points_baru}{' '}
+              poin · Palang keluar siap dibuka.
+            </p>
+          </AlertDescription>
+        </Alert>
+      )}
+
       {historyQuery.isError && (
         <Alert variant="destructive">
           <AlertCircle className="size-4" aria-hidden="true" />
@@ -377,10 +475,61 @@ export default function CivitasTicketsPage() {
                       <Ticket className="size-4" aria-hidden="true" />
                       <AlertTitle>Kendaraan Listrik Terdaftar (EV)</AlertTitle>
                       <AlertDescription>
-                        Anda akan memperoleh +20 Eco-Point otomatis setelah
-                        transaksi keluar selesai tanpa penukaran poin.
+                        Anda akan memperoleh +{settings.ecoPointPerKunjungan}{' '}
+                        Eco-Point otomatis setelah transaksi keluar selesai
+                        tanpa penukaran poin.
                       </AlertDescription>
                     </Alert>
+                  )}
+
+                  {(activeTransaction.status === 'aktif' ||
+                    activeTransaction.status === 'menunggu_pembayaran') && (
+                    <div className="space-y-3 border-t border-border pt-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span>Penyelesaian Pembayaran Mandiri</span>
+                        <span className="font-medium text-foreground tabular-nums">
+                          Saldo Eco-Point: {ecoPoints} / {ecoThreshold} poin
+                        </span>
+                      </div>
+
+                      <div className="flex flex-col gap-2.5 sm:flex-row">
+                        <Button
+                          type="button"
+                          variant="default"
+                          onClick={() => setQrisModalOpen(true)}
+                          className="min-h-11 flex-1 bg-campus-blue text-white hover:bg-campus-blue/90"
+                        >
+                          <QrCode className="size-4" aria-hidden="true" />
+                          <span>
+                            Bayar via QRIS Sandbox (
+                            {formatRupiah(activeTransaction.tarif)})
+                          </span>
+                        </Button>
+
+                        <Button
+                          type="button"
+                          variant="success"
+                          disabled={
+                            ecoPoints < ecoThreshold ||
+                            redeemEcoMutation.isPending
+                          }
+                          onClick={() => setConfirmRedeemOpen(true)}
+                          className="min-h-11 flex-1"
+                        >
+                          <Gift className="size-4" aria-hidden="true" />
+                          <span>
+                            Tukar {ecoThreshold} Eco-Point (Gratis Rp0)
+                          </span>
+                        </Button>
+                      </div>
+
+                      {ecoPoints < ecoThreshold && (
+                        <p className="text-xs text-muted-foreground tabular-nums">
+                          Butuh {ecoThreshold - ecoPoints} poin lagi untuk
+                          mengaktifkan penukaran parkir gratis.
+                        </p>
+                      )}
+                    </div>
                   )}
                 </CardContent>
               </Card>
@@ -753,6 +902,33 @@ export default function CivitasTicketsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {activeTransaction && (
+        <>
+          <QrisPaymentModal
+            open={qrisModalOpen}
+            onOpenChange={setQrisModalOpen}
+            idTransaksi={activeTransaction.id_transaksi}
+            kodeTiket={activeTransaction.kode_tiket}
+            platNomor={activeTransaction.plat_masuk}
+            namaArea={activeTransaction.area?.nama}
+            nominal={activeTransaction.tarif}
+            onSuccess={handlePaymentSuccess}
+          />
+
+          <ConfirmDialog
+            open={confirmRedeemOpen}
+            onOpenChange={setConfirmRedeemOpen}
+            title={`Tukar ${ecoThreshold} Eco-Point untuk Parkir Gratis?`}
+            description={`Saldo Anda akan terpotong ${ecoThreshold} poin untuk melunasi tiket ${activeTransaction.kode_tiket} (${activeTransaction.plat_masuk}) menjadi Rp0.`}
+            confirmLabel="Ya, Tukar Poin (Rp0)"
+            isLoading={redeemEcoMutation.isPending}
+            onConfirm={() => {
+              redeemEcoMutation.mutate(activeTransaction.id_transaksi);
+            }}
+          />
+        </>
+      )}
     </div>
   );
 }

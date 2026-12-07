@@ -60,7 +60,7 @@ export function getNavGroupsForRole(peran: PeranPengguna): NavGroup[] {
           title: 'Layanan Parkir',
           items: [
             { label: 'Tiket & Riwayat', to: '/civitas/tiket', icon: History },
-            { label: 'Eco-Point', to: '/civitas/eco-point', icon: Leaf, badgePhase: 'Fase 4' },
+            { label: 'Eco-Point', to: '/civitas/eco-point', icon: Leaf },
             { label: 'Slot Kampus', to: '/', icon: Radio },
           ],
         },
@@ -71,7 +71,7 @@ export function getNavGroupsForRole(peran: PeranPengguna): NavGroup[] {
           title: 'Operasional Gerbang',
           items: [
             { label: 'Gerbang ANPR', to: '/petugas/gerbang', icon: ScanLine },
-            { label: 'Bantuan Darurat', to: '/petugas/darurat', icon: LifeBuoy, badgePhase: 'Fase 4' },
+            { label: 'Bantuan Darurat', to: '/petugas/darurat', icon: LifeBuoy },
             { label: 'Pelanggaran', to: '/petugas/pelanggaran', icon: AlertTriangle, badgePhase: 'Fase 5' },
           ],
         },

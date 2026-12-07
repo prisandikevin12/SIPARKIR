@@ -27,8 +27,14 @@ const CivitasVehiclesPage = lazy(
 const CivitasTicketsPage = lazy(
   () => import('@/features/civitas/CivitasTicketsPage'),
 );
+const CivitasEcoPointPage = lazy(
+  () => import('@/features/civitas/CivitasEcoPointPage'),
+);
 const PetugasGatePage = lazy(
   () => import('@/features/petugas/PetugasGatePage'),
+);
+const PetugasEmergencyPage = lazy(
+  () => import('@/features/petugas/PetugasEmergencyPage'),
 );
 const AdminDashboardPage = lazy(
   () => import('@/features/admin/AdminDashboardPage'),
@@ -141,16 +147,7 @@ export default function App() {
           <Route path="/civitas" element={<CivitasDashboardPage />} />
           <Route path="/civitas/kendaraan" element={<CivitasVehiclesPage />} />
           <Route path="/civitas/tiket" element={<CivitasTicketsPage />} />
-          <Route
-            path="/civitas/eco-point"
-            element={
-              <PhasePlaceholderPage
-                title="Dompet & Penukaran Eco-Point"
-                phase="Fase 4"
-                description="Riwayat perolehan +20 poin EV dan penukaran 100 poin parkir gratis akan tersedia pada Fase 4."
-              />
-            }
-          />
+          <Route path="/civitas/eco-point" element={<CivitasEcoPointPage />} />
         </Route>
 
         {/* Rute Petugas Parkir */}
@@ -162,16 +159,7 @@ export default function App() {
           }
         >
           <Route path="/petugas/gerbang" element={<PetugasGatePage />} />
-          <Route
-            path="/petugas/darurat"
-            element={
-              <PhasePlaceholderPage
-                title="Bantuan Darurat HP Mati / Hilang"
-                phase="Fase 4"
-                description="Pencarian transaksi aktif via NIM/plat, preview foto masuk, dan checklist STNK fisik akan tersedia pada Fase 4."
-              />
-            }
-          />
+          <Route path="/petugas/darurat" element={<PetugasEmergencyPage />} />
           <Route
             path="/petugas/pelanggaran"
             element={
