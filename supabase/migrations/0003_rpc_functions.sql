@@ -660,6 +660,7 @@ BEGIN
   JOIN public.transaksi_parkir tp ON tp.id_transaksi = kt.id_transaksi
   JOIN public.area_parkir ap ON ap.id_area = tp.id_area
   WHERE upper(kt.token_tiket) = v_token
+     OR upper(tp.kode_tiket) = v_token
   LIMIT 1;
 
   IF NOT FOUND THEN

@@ -92,11 +92,6 @@ function SidebarNavContent({
                                 {pendingCount}
                               </span>
                             )}
-                            {item.badgePhase && !showPendingBadge && (
-                              <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-slate-300">
-                                {item.badgePhase}
-                              </span>
-                            )}
                           </>
                         )}
                       </>

@@ -3,7 +3,6 @@ import { Link, Route, Routes } from 'react-router-dom';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { PublicHeader } from '@/components/layout/PublicHeader';
-import { PhasePlaceholderPage } from '@/components/shared/PhasePlaceholderPage';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -42,6 +41,25 @@ const AdminDashboardPage = lazy(
 const AdminVehicleVerificationPage = lazy(
   () => import('@/features/admin/AdminVehicleVerificationPage'),
 );
+const GuestRegisterPage = lazy(
+  () => import('@/features/tamu/GuestRegisterPage'),
+);
+const GuestTicketPage = lazy(() => import('@/features/tamu/GuestTicketPage'));
+const PetugasViolationsPage = lazy(
+  () => import('@/features/petugas/PetugasViolationsPage'),
+);
+const AdminAreasPage = lazy(() => import('@/features/admin/AdminAreasPage'));
+const AdminUsersPage = lazy(() => import('@/features/admin/AdminUsersPage'));
+const AdminSanctionsPage = lazy(
+  () => import('@/features/admin/AdminSanctionsPage'),
+);
+const AdminTransactionsPage = lazy(
+  () => import('@/features/admin/AdminTransactionsPage'),
+);
+const AdminLogsPage = lazy(() => import('@/features/admin/AdminLogsPage'));
+const PimpinanDashboardPage = lazy(
+  () => import('@/features/pimpinan/PimpinanDashboardPage'),
+);
 
 function RouteLoader() {
   return (
@@ -51,29 +69,6 @@ function RouteLoader() {
         aria-hidden="true"
       />
       <span>Memuat halaman...</span>
-    </div>
-  );
-}
-
-function PublicPhaseStub({
-  title,
-  phase,
-  description,
-}: {
-  title: string;
-  phase: 'Fase 3' | 'Fase 4' | 'Fase 5';
-  description: string;
-}) {
-  return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <PublicHeader />
-      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6">
-        <PhasePlaceholderPage
-          title={title}
-          phase={phase}
-          description={description}
-        />
-      </main>
     </div>
   );
 }
@@ -115,26 +110,8 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
-        <Route
-          path="/tamu/daftar"
-          element={
-            <PublicPhaseStub
-              title="Pendaftaran Kunjungan Tamu"
-              phase="Fase 5"
-              description="Formulir pendaftaran kendaraan tamu kampus dan penerbitan Karcis Digital QR akan hadir pada Fase 5."
-            />
-          }
-        />
-        <Route
-          path="/tamu/tiket/:token"
-          element={
-            <PublicPhaseStub
-              title="Karcis Digital & Pembayaran QRIS Tamu"
-              phase="Fase 5"
-              description="Tampilan tiket digital tamu dan checkout QRIS Sandbox akan hadir pada Fase 5."
-            />
-          }
-        />
+        <Route path="/tamu/daftar" element={<GuestRegisterPage />} />
+        <Route path="/tamu/tiket/:token" element={<GuestTicketPage />} />
 
         {/* Rute Civitas */}
         <Route
@@ -162,13 +139,7 @@ export default function App() {
           <Route path="/petugas/darurat" element={<PetugasEmergencyPage />} />
           <Route
             path="/petugas/pelanggaran"
-            element={
-              <PhasePlaceholderPage
-                title="Pencatatan Pelanggaran & Insiden"
-                phase="Fase 5"
-                description="Unggah bukti pelanggaran ke private storage dan resolusi insiden gerbang akan tersedia pada Fase 5."
-              />
-            }
+            element={<PetugasViolationsPage />}
           />
         </Route>
 
@@ -185,56 +156,11 @@ export default function App() {
             path="/admin/verifikasi"
             element={<AdminVehicleVerificationPage />}
           />
-          <Route
-            path="/admin/area"
-            element={
-              <PhasePlaceholderPage
-                title="Manajemen Area Parkir, Tarif & Batas Kendaraan"
-                phase="Fase 5"
-                description="Pengelolaan kapasitas area, tarif flat, dan konfigurasi pengaturan sistem akan tersedia pada Fase 5."
-              />
-            }
-          />
-          <Route
-            path="/admin/pengguna"
-            element={
-              <PhasePlaceholderPage
-                title="Manajemen Pengguna & Pembukaan Kunci Akun"
-                phase="Fase 5"
-                description="Pengelolaan akun civitas/petugas serta tombol buka kunci akun terkunci akan tersedia pada Fase 5."
-              />
-            }
-          />
-          <Route
-            path="/admin/sanksi"
-            element={
-              <PhasePlaceholderPage
-                title="Pelanggaran & Penerbitan Sanksi"
-                phase="Fase 5"
-                description="Penerbitan sanksi peringatan, denda, dan blokir akses gerbang akan tersedia pada Fase 5."
-              />
-            }
-          />
-          <Route
-            path="/admin/transaksi"
-            element={
-              <PhasePlaceholderPage
-                title="Daftar & Pencarian Transaksi Parkir"
-                phase="Fase 5"
-                description="Penelusuran seluruh riwayat transaksi masuk dan keluar gerbang akan tersedia pada Fase 5."
-              />
-            }
-          />
-          <Route
-            path="/admin/log"
-            element={
-              <PhasePlaceholderPage
-                title="Log Aktivitas Audit Sistem"
-                phase="Fase 5"
-                description="Rekam jejak audit seluruh aksi kritikal SIPARKIR akan tersedia pada Fase 5."
-              />
-            }
-          />
+          <Route path="/admin/area" element={<AdminAreasPage />} />
+          <Route path="/admin/pengguna" element={<AdminUsersPage />} />
+          <Route path="/admin/sanksi" element={<AdminSanctionsPage />} />
+          <Route path="/admin/transaksi" element={<AdminTransactionsPage />} />
+          <Route path="/admin/log" element={<AdminLogsPage />} />
         </Route>
 
         {/* Rute Pimpinan (& Admin) */}
@@ -245,16 +171,7 @@ export default function App() {
             </ProtectedRoute>
           }
         >
-          <Route
-            path="/pimpinan"
-            element={
-              <PhasePlaceholderPage
-                title="Dashboard Eksekutif & Ekspor Laporan PDF/Excel"
-                phase="Fase 5"
-                description="Grafik tren okupansi harian, rekap pendapatan, rasio anomali, serta ekspor PDF & Excel akan tersedia pada Fase 5."
-              />
-            }
-          />
+          <Route path="/pimpinan" element={<PimpinanDashboardPage />} />
         </Route>
 
         {/* Fallback 404 */}

@@ -22,7 +22,6 @@ export interface NavItem {
   label: string;
   to: string;
   icon: LucideIcon;
-  badgePhase?: string;
 }
 
 export interface NavGroup {
@@ -72,7 +71,7 @@ export function getNavGroupsForRole(peran: PeranPengguna): NavGroup[] {
           items: [
             { label: 'Gerbang ANPR', to: '/petugas/gerbang', icon: ScanLine },
             { label: 'Bantuan Darurat', to: '/petugas/darurat', icon: LifeBuoy },
-            { label: 'Pelanggaran', to: '/petugas/pelanggaran', icon: AlertTriangle, badgePhase: 'Fase 5' },
+            { label: 'Pelanggaran', to: '/petugas/pelanggaran', icon: AlertTriangle },
           ],
         },
         {
@@ -92,17 +91,17 @@ export function getNavGroupsForRole(peran: PeranPengguna): NavGroup[] {
         {
           title: 'Manajemen',
           items: [
-            { label: 'Area & Tarif', to: '/admin/area', icon: MapPinned, badgePhase: 'Fase 5' },
-            { label: 'Pengguna', to: '/admin/pengguna', icon: Users, badgePhase: 'Fase 5' },
-            { label: 'Sanksi', to: '/admin/sanksi', icon: ShieldBan, badgePhase: 'Fase 5' },
-            { label: 'Transaksi', to: '/admin/transaksi', icon: FileText, badgePhase: 'Fase 5' },
-            { label: 'Log Aktivitas', to: '/admin/log', icon: Activity, badgePhase: 'Fase 5' },
+            { label: 'Area & Tarif', to: '/admin/area', icon: MapPinned },
+            { label: 'Pengguna', to: '/admin/pengguna', icon: Users },
+            { label: 'Sanksi', to: '/admin/sanksi', icon: ShieldBan },
+            { label: 'Transaksi', to: '/admin/transaksi', icon: FileText },
+            { label: 'Log Aktivitas', to: '/admin/log', icon: Activity },
           ],
         },
         {
           title: 'Eksekutif & Publik',
           items: [
-            { label: 'Dashboard Pimpinan', to: '/pimpinan', icon: BarChart3, badgePhase: 'Fase 5' },
+            { label: 'Dashboard Pimpinan', to: '/pimpinan', icon: BarChart3 },
             { label: 'Slot Kampus', to: '/', icon: Radio },
           ],
         },
@@ -112,7 +111,7 @@ export function getNavGroupsForRole(peran: PeranPengguna): NavGroup[] {
         {
           title: 'Eksekutif',
           items: [
-            { label: 'Dashboard Eksekutif', to: '/pimpinan', icon: BarChart3, badgePhase: 'Fase 5' },
+            { label: 'Dashboard Eksekutif', to: '/pimpinan', icon: BarChart3 },
             { label: 'Slot Kampus', to: '/', icon: Radio },
           ],
         },
@@ -122,7 +121,7 @@ export function getNavGroupsForRole(peran: PeranPengguna): NavGroup[] {
         {
           title: 'Kunjungan Tamu',
           items: [
-            { label: 'Daftar Kunjungan', to: '/tamu/daftar', icon: Car, badgePhase: 'Fase 5' },
+            { label: 'Daftar Kunjungan', to: '/tamu/daftar', icon: Car },
             { label: 'Slot Kampus', to: '/', icon: Radio },
           ],
         },
