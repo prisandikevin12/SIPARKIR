@@ -7,32 +7,121 @@ import {
   Loader2,
   QrCode,
   Square,
+  SwitchCamera,
   X,
 } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { playQrScanBeep } from '@/features/petugas/alertAudio';
+
+interface CameraOption {
+  id: string;
+  label: string;
+}
 
 interface QrCameraScannerProps {
   onScanSuccess: (decodedText: string) => void;
   onClose: () => void;
+  title?: string;
+  hint?: string;
+}
+
+export function extractQrPayload(rawText: string): string {
+  const trimmed = rawText.trim();
+  if (!trimmed) return '';
+
+  const guestUrlMatch = trimmed.match(/\/tamu\/tiket\/([^/?#]+)/i);
+  if (guestUrlMatch?.[1]) {
+    try {
+      const decoded = decodeURIComponent(guestUrlMatch[1]).trim().toUpperCase();
+      if (decoded) return decoded;
+    } catch {
+      const fallbackToken = guestUrlMatch[1].trim().toUpperCase();
+      if (fallbackToken) return fallbackToken;
+    }
+  }
+
+  const ticketCodeMatch = trimmed.match(/\b(SP-\d{4}-\d+)\b/i);
+  if (ticketCodeMatch?.[1]) {
+    return ticketCodeMatch[1].toUpperCase();
+  }
+
+  const guestTokenMatch = trimmed.match(/\b(TM-[A-Z0-9-]+)\b/i);
+  if (guestTokenMatch?.[1]) {
+    return guestTokenMatch[1].toUpperCase();
+  }
+
+  const vehicleQrMatch = trimmed.match(/\b(QR-[A-Z0-9-]+)\b/i);
+  if (vehicleQrMatch?.[1]) {
+    return vehicleQrMatch[1].toUpperCase();
+  }
+
+  return trimmed.toUpperCase();
+}
+
+function triggerScanFeedback(): void {
+  playQrScanBeep();
+  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    navigator.vibrate(80);
+  }
+}
+
+function pickFallbackCamera(
+  devices: CameraOption[],
+  targetFacing: 'environment' | 'user',
+): CameraOption | null {
+  if (devices.length === 0) return null;
+
+  const preferredPattern =
+    targetFacing === 'environment'
+      ? /back|rear|environment|belakang/i
+      : /front|user|depan/i;
+
+  return (
+    devices.find((d) => preferredPattern.test(d.label)) ?? devices[0] ?? null
+  );
 }
 
 export function QrCameraScanner({
   onScanSuccess,
   onClose,
+  title = 'Pemindai QR Karcis Digital',
+  hint = 'Aktifkan kamera pos jaga atau pilih berkas PNG QR dari karcis digital.',
 }: QrCameraScannerProps) {
   const rawId = useId();
   const containerId = `siparkir-qr-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const handledScanRef = useRef(false);
 
+  const [cameras, setCameras] = useState<CameraOption[]>([]);
+  const [facingMode, setFacingMode] = useState<'environment' | 'user'>(
+    'environment',
+  );
+  const [activeCameraIndex, setActiveCameraIndex] = useState(0);
   const [isScanning, setIsScanning] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const releaseDomStreams = useCallback(() => {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    const videos = container.querySelectorAll('video');
+    videos.forEach((video) => {
+      const stream = video.srcObject;
+      if (stream instanceof MediaStream) {
+        stream.getTracks().forEach((track) => {
+          track.stop();
+        });
+      }
+      video.srcObject = null;
+    });
+  }, [containerId]);
+
   const stopCamera = useCallback(async () => {
     const instance = scannerRef.current;
     if (!instance) {
+      releaseDomStreams();
       setIsScanning(false);
       return;
     }
@@ -45,10 +134,11 @@ export function QrCameraScanner({
     } catch {
       // Abaikan error cleanup scanner saat unmount
     } finally {
+      releaseDomStreams();
       scannerRef.current = null;
       setIsScanning(false);
     }
-  }, []);
+  }, [releaseDomStreams]);
 
   useEffect(() => {
     return () => {
@@ -56,33 +146,101 @@ export function QrCameraScanner({
     };
   }, [stopCamera]);
 
-  const handleStartCamera = async () => {
+  const startCameraWithOptions = async (
+    targetFacing: 'environment' | 'user',
+    targetDeviceId?: string,
+  ) => {
     setErrorMessage(null);
     setIsBusy(true);
 
     try {
       await stopCamera();
+      handledScanRef.current = false;
+
       const scanner = new Html5Qrcode(containerId, false);
       scannerRef.current = scanner;
 
-      await scanner.start(
-        { facingMode: 'environment' },
-        {
-          fps: 10,
-          qrbox: { width: 220, height: 220 },
-          aspectRatio: 1.333,
+      const scanConfig = {
+        fps: 10,
+        qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
+          const edge = Math.max(
+            160,
+            Math.min(
+              240,
+              Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.72),
+            ),
+          );
+          return { width: edge, height: edge };
         },
-        (decodedText) => {
-          const cleaned = decodedText.trim();
-          if (!cleaned) return;
-          void stopCamera().then(() => {
-            onScanSuccess(cleaned);
-          });
-        },
-        () => {
-          // Abaikan frame tanpa QR terbaca
-        },
+      };
+
+      const onDecoded = (decodedText: string) => {
+        if (handledScanRef.current) return;
+        const extracted = extractQrPayload(decodedText);
+        if (!extracted) return;
+
+        handledScanRef.current = true;
+        triggerScanFeedback();
+        void stopCamera().then(() => {
+          onScanSuccess(extracted);
+        });
+      };
+
+      const onIgnore = () => {
+        // Abaikan frame tanpa QR terbaca
+      };
+
+      try {
+        await scanner.start(
+          targetDeviceId ?? { facingMode: targetFacing },
+          scanConfig,
+          onDecoded,
+          onIgnore,
+        );
+      } catch (primaryErr) {
+        if (targetDeviceId) {
+          throw primaryErr;
+        }
+
+        const devices = await Html5Qrcode.getCameras().catch(
+          () => [] as CameraOption[],
+        );
+        const fallbackDevice = pickFallbackCamera(devices, targetFacing);
+        if (!fallbackDevice) {
+          throw primaryErr;
+        }
+
+        await stopCamera();
+        const fallbackScanner = new Html5Qrcode(containerId, false);
+        scannerRef.current = fallbackScanner;
+        await fallbackScanner.start(
+          fallbackDevice.id,
+          scanConfig,
+          onDecoded,
+          onIgnore,
+        );
+      }
+
+      const detectedDevices = await Html5Qrcode.getCameras().catch(
+        () => [] as CameraOption[],
       );
+      setCameras(detectedDevices);
+      setFacingMode(targetFacing);
+
+      if (targetDeviceId && detectedDevices.length > 0) {
+        const matchedIdx = detectedDevices.findIndex(
+          (d) => d.id === targetDeviceId,
+        );
+        if (matchedIdx >= 0) {
+          setActiveCameraIndex(matchedIdx);
+        }
+      } else if (detectedDevices.length > 0) {
+        const preferred = pickFallbackCamera(detectedDevices, targetFacing);
+        const preferredIdx = preferred
+          ? detectedDevices.findIndex((d) => d.id === preferred.id)
+          : 0;
+        setActiveCameraIndex(preferredIdx >= 0 ? preferredIdx : 0);
+      }
 
       setIsScanning(true);
     } catch (err) {
@@ -90,11 +248,28 @@ export function QrCameraScanner({
       const message =
         err instanceof Error ? err.message : 'Kamera tidak dapat diakses.';
       setErrorMessage(
-        `Gagal mengaktifkan kamera pemindai (${message}). Pastikan izin kamera aktif atau gunakan opsi pindai gambar PNG QR.`,
+        `Gagal mengaktifkan kamera pemindai (${message}). Pastikan izin kamera aktif pada HTTPS atau gunakan opsi pindai gambar PNG QR.`,
       );
     } finally {
       setIsBusy(false);
     }
+  };
+
+  const handleSwitchCamera = async () => {
+    if (cameras.length < 2) return;
+    const nextFacing = facingMode === 'environment' ? 'user' : 'environment';
+    const hasFacingLabels = cameras.some((cam) =>
+      /back|rear|environment|front|user|depan|belakang/i.test(cam.label),
+    );
+
+    if (hasFacingLabels) {
+      await startCameraWithOptions(nextFacing);
+      return;
+    }
+
+    const nextIndex = (activeCameraIndex + 1) % cameras.length;
+    setActiveCameraIndex(nextIndex);
+    await startCameraWithOptions(nextFacing, cameras[nextIndex].id);
   };
 
   const handleScanFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -110,12 +285,13 @@ export function QrCameraScanner({
       const fileScanner = new Html5Qrcode(containerId, false);
       try {
         const decoded = await fileScanner.scanFile(file, false);
-        const cleaned = decoded.trim();
-        if (!cleaned) {
+        const extracted = extractQrPayload(decoded);
+        if (!extracted) {
           setErrorMessage('QR Code tidak terbaca pada gambar yang dipilih.');
           return;
         }
-        onScanSuccess(cleaned);
+        triggerScanFeedback();
+        onScanSuccess(extracted);
       } finally {
         try {
           fileScanner.clear();
@@ -137,9 +313,7 @@ export function QrCameraScanner({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <QrCode className="size-4 text-campus-blue" aria-hidden="true" />
-          <p className="text-sm font-semibold text-primary">
-            Pemindai QR Karcis Digital
-          </p>
+          <p className="text-sm font-semibold text-primary">{title}</p>
         </div>
         <Button
           type="button"
@@ -169,9 +343,7 @@ export function QrCameraScanner({
       />
 
       {!isScanning && (
-        <p className="text-xs text-muted-foreground">
-          Aktifkan kamera pos jaga atau pilih berkas PNG QR dari karcis digital.
-        </p>
+        <p className="text-xs text-muted-foreground">{hint}</p>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
@@ -182,7 +354,7 @@ export function QrCameraScanner({
             size="sm"
             disabled={isBusy}
             onClick={() => {
-              void handleStartCamera();
+              void startCameraWithOptions(facingMode);
             }}
             className="min-h-11"
           >
@@ -194,18 +366,36 @@ export function QrCameraScanner({
             <span>Aktifkan Kamera</span>
           </Button>
         ) : (
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            onClick={() => {
-              void stopCamera();
-            }}
-            className="min-h-11"
-          >
-            <Square className="size-4" aria-hidden="true" />
-            <span>Hentikan Kamera</span>
-          </Button>
+          <>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={() => {
+                void stopCamera();
+              }}
+              className="min-h-11"
+            >
+              <Square className="size-4" aria-hidden="true" />
+              <span>Hentikan Kamera</span>
+            </Button>
+
+            {cameras.length > 1 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isBusy}
+                onClick={() => {
+                  void handleSwitchCamera();
+                }}
+                className="min-h-11"
+              >
+                <SwitchCamera className="size-4" aria-hidden="true" />
+                <span>Ganti Kamera (Depan/Belakang)</span>
+              </Button>
+            )}
+          </>
         )}
 
         <Button

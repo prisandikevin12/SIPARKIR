@@ -21,6 +21,7 @@ interface QrTicketCardProps {
   title: string;
   subtitle?: string;
   code: string;
+  qrValue?: string;
   downloadFileName?: string;
   metadata?: QrMetaRow[];
   size?: number;
@@ -31,6 +32,7 @@ export function QrTicketCard({
   title,
   subtitle,
   code,
+  qrValue,
   downloadFileName,
   metadata = [],
   size = 192,
@@ -38,6 +40,7 @@ export function QrTicketCard({
 }: QrTicketCardProps) {
   const qrWrapperRef = useRef<HTMLDivElement | null>(null);
   const [copied, setCopied] = useState(false);
+  const encodedValue = qrValue ?? code;
 
   const handleCopy = async () => {
     try {
@@ -81,7 +84,7 @@ export function QrTicketCard({
           className="rounded-xl border border-border bg-white p-3 shadow-xs"
         >
           <QRCodeCanvas
-            value={code}
+            value={encodedValue}
             size={size}
             level="M"
             marginSize={4}

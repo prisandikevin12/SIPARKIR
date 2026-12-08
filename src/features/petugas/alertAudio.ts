@@ -82,3 +82,9 @@ export function playSuccessGateSound(): void {
     { freq: 659.25, startOffset: 0.13, duration: 0.14, type: 'sine' },
   ]);
 }
+
+export function playQrScanBeep(): void {
+  playToneSequence([
+    { freq: 1046.5, startOffset: 0, duration: 0.09, type: 'sine' },
+  ]);
+}

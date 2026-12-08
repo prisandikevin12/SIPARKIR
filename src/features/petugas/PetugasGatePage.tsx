@@ -85,7 +85,9 @@ import {
   JENIS_AREA_LABELS,
   JENIS_KENDARAAN_LABELS,
   METODE_PEMBAYARAN_LABELS,
+  type AreaParkir,
   type ConfirmPaymentResult,
+  type JenisAreaParkir,
   type JenisKendaraan,
   type ResolveAnomalyResult,
   type StatusSanksi,
@@ -103,6 +105,7 @@ interface GateVehiclePreset {
   is_ev: boolean;
   merek: string;
   warna: string;
+  kode_qr: string | null;
   pemilik: {
     nama: string;
     username: string;
@@ -157,6 +160,40 @@ function hasActiveBlockSanction(vehicle: GateVehiclePreset): {
   };
 }
 
+function pickMatchingAreaForVehicle(
+  vehicle: GateVehiclePreset,
+  areas: AreaParkir[],
+): AreaParkir | null {
+  const availableAreas = areas.filter(
+    (a) => a.status !== 'tutup' && a.kapasitas - a.slot_terisi > 0,
+  );
+  if (availableAreas.length === 0) return null;
+
+  let priorityTypes: JenisAreaParkir[];
+  if (
+    vehicle.is_ev ||
+    vehicle.jenis === 'motor_listrik' ||
+    vehicle.jenis === 'mobil_listrik'
+  ) {
+    priorityTypes = [
+      'ev',
+      vehicle.jenis === 'motor_listrik' ? 'motor' : 'mobil',
+      'campuran',
+    ];
+  } else if (vehicle.jenis === 'motor') {
+    priorityTypes = ['motor', 'campuran'];
+  } else {
+    priorityTypes = ['mobil', 'campuran'];
+  }
+
+  for (const jenisArea of priorityTypes) {
+    const found = availableAreas.find((a) => a.jenis_kendaraan === jenisArea);
+    if (found) return found;
+  }
+
+  return availableAreas[0] ?? null;
+}
+
 const entrySchema = z.object({
   plat_nomor: z
     .string()
@@ -201,6 +238,7 @@ export default function PetugasGatePage() {
   >(isSupabaseConfigured ? 'connecting' : 'disconnected');
 
   // Entry state
+  const [entryScannerOpen, setEntryScannerOpen] = useState(false);
   const [entryPhoto, setEntryPhoto] = useState<File | null>(null);
   const [entryError, setEntryError] = useState<string | null>(null);
   const [entryResult, setEntryResult] = useState<VehicleEntryResult | null>(null);
@@ -262,6 +300,7 @@ export default function PetugasGatePage() {
           is_ev,
           merek,
           warna,
+          kode_qr,
           pemilik:pengguna!kendaraan_id_pemilik_fkey(nama, username),
           sanksi(id_sanksi, jenis, status, alasan, mulai, berakhir)
         `,
@@ -661,6 +700,95 @@ export default function PetugasGatePage() {
     });
   };
 
+  const handleEntryQrScan = (decoded: string) => {
+    const normalized = decoded.trim().toUpperCase();
+    const matchedVehicle = approvedVehicles.find(
+      (v) =>
+        (v.kode_qr ?? '').toUpperCase() === normalized ||
+        toPlatKey(v.plat_nomor) === toPlatKey(normalized),
+    );
+
+    if (matchedVehicle) {
+      entryForm.setValue('plat_nomor', matchedVehicle.plat_nomor, {
+        shouldValidate: true,
+      });
+      const matchedArea = pickMatchingAreaForVehicle(matchedVehicle, areas);
+      if (matchedArea) {
+        entryForm.setValue('id_area', matchedArea.id_area, {
+          shouldValidate: true,
+        });
+      }
+      setEntryResult(null);
+      setEntryError(null);
+      setEntryScannerOpen(false);
+
+      const sanction = hasActiveBlockSanction(matchedVehicle);
+      if (sanction.blocked) {
+        toast.warning(
+          `Kendaraan ${matchedVehicle.plat_nomor} memiliki sanksi blokir aktif.`,
+        );
+      } else if (matchedArea) {
+        toast.success(
+          `QR cocok: ${matchedVehicle.plat_nomor}, area "${matchedArea.nama}" dipilih otomatis.`,
+        );
+      } else {
+        toast.warning(
+          `QR cocok (${matchedVehicle.plat_nomor}), tetapi semua area parkir sedang penuh atau tutup.`,
+        );
+      }
+      return;
+    }
+
+    const candidatePlat = normalizePlatNomor(normalized);
+    if (isValidPlatIndonesia(candidatePlat)) {
+      entryForm.setValue('plat_nomor', candidatePlat, { shouldValidate: true });
+      setEntryResult(null);
+      setEntryError(null);
+      setEntryScannerOpen(false);
+      toast.info(`Plat terbaca dari QR: ${candidatePlat}.`);
+      return;
+    }
+
+    setEntryScannerOpen(false);
+    toast.error(
+      `QR "${normalized}" tidak cocok dengan kendaraan civitas terdaftar.`,
+    );
+  };
+
+  const handleExitQrScan = (decoded: string) => {
+    const normalized = decoded.trim().toUpperCase();
+    const matchedVehicle = approvedVehicles.find(
+      (v) => (v.kode_qr ?? '').toUpperCase() === normalized,
+    );
+
+    if (matchedVehicle) {
+      const matchedTx = activeTransactions.find(
+        (tx) =>
+          tx.id_kendaraan === matchedVehicle.id_kendaraan ||
+          toPlatKey(tx.plat_masuk) === toPlatKey(matchedVehicle.plat_nomor),
+      );
+      if (matchedTx) {
+        exitForm.setValue('kode_tiket', matchedTx.kode_tiket, {
+          shouldValidate: true,
+        });
+        setScannerOpen(false);
+        toast.success(
+          `QR kendaraan cocok dengan tiket aktif ${matchedTx.kode_tiket}.`,
+        );
+        return;
+      }
+      setScannerOpen(false);
+      toast.warning(
+        `QR kendaraan ${matchedVehicle.plat_nomor} terbaca, tetapi tidak ada tiket parkir aktif.`,
+      );
+      return;
+    }
+
+    exitForm.setValue('kode_tiket', normalized, { shouldValidate: true });
+    setScannerOpen(false);
+    toast.success(`QR berhasil dipindai: ${normalized}`);
+  };
+
   const filteredTransactions = useMemo(() => {
     const keyword = txSearch.trim().toLowerCase();
     if (!keyword) return activeTransactions;
@@ -793,7 +921,11 @@ export default function PetugasGatePage() {
         <div className="xl:col-span-7">
           <Tabs
             value={activeTab}
-            onValueChange={(val) => setActiveTab(val as 'masuk' | 'keluar')}
+            onValueChange={(val) => {
+              setActiveTab(val as 'masuk' | 'keluar');
+              setEntryScannerOpen(false);
+              setScannerOpen(false);
+            }}
           >
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="masuk" className="min-h-10">
@@ -908,6 +1040,15 @@ export default function PetugasGatePage() {
                     </Alert>
                   )}
 
+                  {entryScannerOpen && (
+                    <QrCameraScanner
+                      title="Pemindai QR Kendaraan Civitas"
+                      hint="Arahkan kamera ke QR Kendaraan di HP civitas (menu Kendaraan Saya) atau pilih gambar PNG QR."
+                      onScanSuccess={handleEntryQrScan}
+                      onClose={() => setEntryScannerOpen(false)}
+                    />
+                  )}
+
                   <form
                     noValidate
                     onSubmit={entryForm.handleSubmit((values) => {
@@ -916,9 +1057,25 @@ export default function PetugasGatePage() {
                     className="space-y-4"
                   >
                     <div className="space-y-1.5">
-                      <Label htmlFor="entry-plat">
-                        Plat Nomor Terbaca Kamera ANPR
-                      </Label>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Label htmlFor="entry-plat">
+                          Plat Nomor Terbaca Kamera ANPR
+                        </Label>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setEntryScannerOpen((prev) => !prev)}
+                          className="min-h-9"
+                        >
+                          <QrCode className="size-4" aria-hidden="true" />
+                          <span>
+                            {entryScannerOpen
+                              ? 'Tutup Pemindai'
+                              : 'Pindai QR Kendaraan'}
+                          </span>
+                        </Button>
+                      </div>
                       <Input
                         id="entry-plat"
                         type="text"
@@ -1128,6 +1285,11 @@ export default function PetugasGatePage() {
                         : 'Pengunjung Tamu Kampus'
                     }
                     code={entryResult.kode_tiket}
+                    qrValue={
+                      entryResult.token_tiket && typeof window !== 'undefined'
+                        ? `${window.location.origin}/tamu/tiket/${encodeURIComponent(entryResult.token_tiket)}`
+                        : undefined
+                    }
                     downloadFileName={`tiket-${entryResult.kode_tiket}`}
                     metadata={[
                       { label: 'Plat Nomor', value: entryResult.plat_masuk },
@@ -1187,13 +1349,7 @@ export default function PetugasGatePage() {
 
                   {scannerOpen && (
                     <QrCameraScanner
-                      onScanSuccess={(decoded) => {
-                        exitForm.setValue('kode_tiket', decoded.toUpperCase(), {
-                          shouldValidate: true,
-                        });
-                        setScannerOpen(false);
-                        toast.success(`QR berhasil dipindai: ${decoded}`);
-                      }}
+                      onScanSuccess={handleExitQrScan}
                       onClose={() => setScannerOpen(false)}
                     />
                   )}

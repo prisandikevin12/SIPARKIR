@@ -90,6 +90,13 @@ export default function GuestTicketPage() {
   );
   const isAnomaly = resolvedTicket?.status_transaksi === 'anomali';
 
+  const guestTicketQrUrl =
+    resolvedTicket && typeof window !== 'undefined'
+      ? `${window.location.origin}/tamu/tiket/${encodeURIComponent(resolvedTicket.token_tiket)}`
+      : resolvedTicket
+        ? `/tamu/tiket/${encodeURIComponent(resolvedTicket.token_tiket)}`
+        : '';
+
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <PublicHeader />
@@ -228,6 +235,7 @@ export default function GuestTicketPage() {
                   title={`Karcis Digital ${resolvedTicket.kode_tiket}`}
                   subtitle={`Token Tamu: ${resolvedTicket.token_tiket}`}
                   code={resolvedTicket.kode_tiket}
+                  qrValue={guestTicketQrUrl}
                   downloadFileName={`tiket-tamu-${resolvedTicket.kode_tiket}`}
                   metadata={[
                     { label: 'Plat Nomor', value: resolvedTicket.plat_nomor },
