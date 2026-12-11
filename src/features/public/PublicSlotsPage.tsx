@@ -17,9 +17,8 @@ import { PublicHeader } from '@/components/layout/PublicHeader';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { SlotAreaCard } from '@/components/shared/SlotAreaCard';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/hooks/useAuth';
 import { useRealtimeSlots } from '@/hooks/useRealtimeSlots';
@@ -103,22 +102,13 @@ export default function PublicSlotsPage() {
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <PublicHeader />
 
-      {/* Ringkasan Operasional Kampus */}
+      {/* Ringkasan Operasional Kampus (Ramping) */}
       <section className="border-b border-slate-800/30 bg-primary text-primary-foreground">
-        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-          <div className="grid gap-6 lg:grid-cols-12 lg:items-center">
-            <div className="space-y-4 lg:col-span-7">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span
-                  className={cn(
-                    'inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium',
-                    realtimeStatus === 'live'
-                      ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-100'
-                      : realtimeStatus === 'connecting'
-                        ? 'border-amber-400/30 bg-amber-500/15 text-amber-100'
-                        : 'border-slate-400/30 bg-white/10 text-slate-200',
-                  )}
-                >
+        <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:px-8">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-200">
+                <span className="inline-flex items-center gap-1.5 font-medium text-white">
                   <span
                     aria-hidden="true"
                     className={cn(
@@ -130,140 +120,118 @@ export default function PublicSlotsPage() {
                           : 'bg-slate-400',
                     )}
                   />
-                  <span>
-                    {realtimeStatus === 'live'
-                      ? 'Live Real-Time'
-                      : realtimeStatus === 'connecting'
-                        ? 'Menghubungkan Real-Time...'
-                        : 'Mode Sinkronisasi Manual'}
-                  </span>
+                  {realtimeStatus === 'live'
+                    ? 'Live Real-Time'
+                    : realtimeStatus === 'connecting'
+                      ? 'Menghubungkan...'
+                      : 'Sinkronisasi Manual'}
                 </span>
-
-                <Badge
-                  variant={isOperationalOpen ? 'success' : 'secondary'}
-                  className="border-0"
-                >
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1 tabular-nums">
                   <Clock className="size-3.5" aria-hidden="true" />
-                  <span>
-                    Operasional {settings.jamBuka} - {settings.jamTutup} WIB (
-                    {isOperationalOpen ? 'Buka' : 'Di Luar Jam Layanan'})
-                  </span>
-                </Badge>
+                  Operasional {settings.jamBuka}–{settings.jamTutup} WIB (
+                  {isOperationalOpen ? 'Buka' : 'Tutup'})
+                </span>
               </div>
 
-              <h1 className="font-heading text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                Pemantauan Ketersediaan Slot Parkir Kampus
-              </h1>
-              <p className="max-w-2xl text-sm leading-relaxed text-slate-200 sm:text-base">
-                Informasi kapasitas parkir Universitas Esa Unggul Kampus Kebon Jeruk
-                secara langsung. Civitas dan tamu dapat memantau slot tersedia
-                sebelum memasuki area gerbang.
-              </p>
-
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                {!profile && (
-                  <>
-                    <Button
-                      asChild
-                      size="lg"
-                      className="min-h-11 bg-campus-blue text-white hover:bg-campus-blue/90"
-                    >
-                      <Link to="/login">
-                        <LogIn className="size-4" aria-hidden="true" />
-                        <span>Masuk Civitas / Petugas</span>
-                      </Link>
-                    </Button>
-                    <Button
-                      asChild
-                      variant="outline"
-                      size="lg"
-                      className="min-h-11 border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-                    >
-                      <Link to="/tamu/daftar">
-                        <UserPlus className="size-4" aria-hidden="true" />
-                        <span>Daftar Kunjungan Tamu</span>
-                      </Link>
-                    </Button>
-                  </>
-                )}
+              <div>
+                <h1 className="font-heading text-xl font-bold tracking-tight text-white sm:text-2xl">
+                  Slot Parkir Kampus Real-Time
+                </h1>
+                <p className="mt-0.5 text-sm text-slate-200">
+                  Ketersediaan area parkir Universitas Esa Unggul, Kampus Kebon
+                  Jeruk.
+                </p>
               </div>
+
+              {!profile && (
+                <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
+                  <Button
+                    asChild
+                    size="sm"
+                    className="min-h-10 bg-campus-blue px-4 text-white hover:bg-campus-blue/90"
+                  >
+                    <Link to="/login">
+                      <LogIn className="size-4" aria-hidden="true" />
+                      <span>Masuk</span>
+                    </Link>
+                  </Button>
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="min-h-10 border-white/25 bg-white/10 px-4 text-white hover:bg-white/20 hover:text-white"
+                  >
+                    <Link to="/tamu/daftar">
+                      <UserPlus className="size-4" aria-hidden="true" />
+                      <span>Daftar Kunjungan Tamu</span>
+                    </Link>
+                  </Button>
+                </div>
+              )}
             </div>
 
             {/* Ringkasan Angka Real DB */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:col-span-5 lg:grid-cols-2">
-              <Card className="border-white/15 bg-white/10 text-white shadow-none">
-                <CardContent className="p-4">
-                  <p className="text-xs font-medium text-slate-300">
-                    Total Slot Tersedia
+            <div className="grid grid-cols-3 items-center divide-x divide-white/15 rounded-xl border border-white/15 bg-white/10 px-2 py-3 sm:px-4">
+              <div className="px-2 sm:px-4">
+                <p className="text-[11px] font-medium text-slate-300">
+                  Slot Tersedia
+                </p>
+                {isLoading ? (
+                  <Skeleton className="mt-1 h-7 w-14 bg-white/20" />
+                ) : (
+                  <p className="mt-0.5 font-heading text-2xl font-bold text-white tabular-nums">
+                    {summary.totalTersedia}
                   </p>
-                  {isLoading ? (
-                    <Skeleton className="mt-2 h-8 w-20 bg-white/20" />
-                  ) : (
-                    <p className="mt-1 font-heading text-3xl font-bold tabular-nums">
-                      {summary.totalTersedia}
-                    </p>
-                  )}
-                  <p className="mt-1 text-xs text-slate-300 tabular-nums">
-                    Dari {summary.totalKapasitas} kapasitas kampus
-                  </p>
-                </CardContent>
-              </Card>
+                )}
+              </div>
 
-              <Card className="border-white/15 bg-white/10 text-white shadow-none">
-                <CardContent className="p-4">
-                  <p className="text-xs font-medium text-slate-300">
-                    Okupansi Saat Ini
+              <div className="px-2 sm:px-4">
+                <p className="text-[11px] font-medium text-slate-300">
+                  Okupansi
+                </p>
+                {isLoading ? (
+                  <Skeleton className="mt-1 h-7 w-14 bg-white/20" />
+                ) : (
+                  <p className="mt-0.5 font-heading text-2xl font-bold text-white tabular-nums">
+                    {summary.okupansiPersen}%
                   </p>
-                  {isLoading ? (
-                    <Skeleton className="mt-2 h-8 w-20 bg-white/20" />
-                  ) : (
-                    <p className="mt-1 font-heading text-3xl font-bold tabular-nums">
-                      {summary.okupansiPersen}%
-                    </p>
-                  )}
-                  <p className="mt-1 text-xs text-slate-300 tabular-nums">
-                    {summary.totalTerisi} kendaraan terparkir
-                  </p>
-                </CardContent>
-              </Card>
+                )}
+              </div>
 
-              <Card className="col-span-2 border-white/15 bg-white/10 text-white shadow-none sm:col-span-1 lg:col-span-2">
-                <CardContent className="flex flex-wrap items-center justify-between gap-2 p-4">
-                  <div>
-                    <p className="text-xs font-medium text-slate-300">
-                      Tarif Flat &amp; Area Aktif
-                    </p>
-                    <p className="mt-0.5 font-heading text-base font-semibold tabular-nums">
-                      {formatRupiah(settings.tarifFlatDefault)} ·{' '}
-                      {summary.jumlahAreaAktif} dari {summary.jumlahAreaTotal} area
-                      aktif
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={isFetching}
-                    onClick={() => {
-                      void refetch();
-                    }}
-                    className="min-h-10 border border-white/20 text-white hover:bg-white/15 hover:text-white"
-                  >
-                    <RefreshCw
-                      className={cn('size-4', isFetching && 'animate-spin')}
-                      aria-hidden="true"
-                    />
-                    <span>Muat Ulang</span>
-                  </Button>
-                </CardContent>
-              </Card>
+              <div className="flex items-center justify-between gap-2 px-2 sm:px-4">
+                <div>
+                  <p className="text-[11px] font-medium text-slate-300">
+                    Tarif Flat
+                  </p>
+                  <p className="mt-0.5 font-heading text-base font-bold text-white tabular-nums sm:text-lg">
+                    {formatRupiah(settings.tarifFlatDefault)}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Muat ulang data slot"
+                  disabled={isFetching}
+                  onClick={() => {
+                    void refetch();
+                  }}
+                  className="size-9 shrink-0 text-white hover:bg-white/15 hover:text-white"
+                >
+                  <RefreshCw
+                    className={cn('size-4', isFetching && 'animate-spin')}
+                    aria-hidden="true"
+                  />
+                </Button>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
       {/* Daftar Area Parkir & Filter */}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
         <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <h2 className="font-heading text-lg font-bold text-primary sm:text-xl">
@@ -389,7 +357,7 @@ export default function PublicSlotsPage() {
       </main>
 
       <footer className="border-t border-border bg-card py-5 text-xs text-muted-foreground">
-        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-2 px-4 sm:flex-row sm:items-center sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-2 px-4 sm:flex-row sm:items-center sm:px-6 lg:px-8">
           <p>
             SIPARKIR · Sistem Pengelolaan Parkir Kampus Universitas Esa Unggul
             (Kampus Kebon Jeruk, Jakarta Barat)

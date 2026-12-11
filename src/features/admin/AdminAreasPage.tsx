@@ -19,13 +19,7 @@ import { EmptyState } from '@/components/shared/EmptyState';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -52,6 +46,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useRealtimeSlots } from '@/hooks/useRealtimeSlots';
 import { useSystemSettings } from '@/hooks/useSystemSettings';
 import { formatRupiah, formatWaktuWIB } from '@/lib/formatters';
@@ -299,11 +294,10 @@ export default function AdminAreasPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-heading text-xl font-bold text-primary sm:text-2xl">
-            Manajemen Area Parkir &amp; Pengaturan Sistem
+            Area Parkir &amp; Pengaturan
           </h1>
           <p className="text-sm text-muted-foreground">
-            Kelola kapasitas zona parkir kampus, tarif flat, batas kendaraan
-            civitas, serta aturan Eco-Point.
+            Kelola kapasitas zona parkir, tarif flat, dan aturan sistem.
           </p>
         </div>
 
@@ -313,281 +307,295 @@ export default function AdminAreasPage() {
           className="min-h-11 bg-campus-blue text-white hover:bg-campus-blue/90"
         >
           <Plus className="size-4" aria-hidden="true" />
-          <span>Tambah Area Parkir</span>
+          <span>Tambah Area</span>
         </Button>
       </div>
 
-      {/* Daftar Area Parkir */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base text-primary">
-            <MapPinned className="size-4 text-campus-blue" aria-hidden="true" />
-            <span>Daftar Area Parkir Kampus</span>
-          </CardTitle>
-          <CardDescription>
-            Perubahan kapasitas atau status area langsung tersinkronisasi secara
-            real-time ke halaman publik.
-          </CardDescription>
-        </CardHeader>
+      <Tabs defaultValue="area">
+        <TabsList>
+          <TabsTrigger value="area" className="min-h-10">
+            <MapPinned className="size-4" aria-hidden="true" />
+            <span className="tabular-nums">Area Parkir ({areas.length})</span>
+          </TabsTrigger>
+          <TabsTrigger value="pengaturan" className="min-h-10">
+            <Settings2 className="size-4" aria-hidden="true" />
+            <span>Pengaturan Sistem</span>
+          </TabsTrigger>
+        </TabsList>
 
-        <CardContent>
-          {error && (
-            <Alert variant="destructive" className="mb-4">
-              <AlertCircle className="size-4" aria-hidden="true" />
-              <AlertTitle>Gagal Memuat Area Parkir</AlertTitle>
-              <AlertDescription>
-                {error instanceof Error
-                  ? error.message
-                  : 'Terjadi kesalahan saat membaca area_parkir.'}
-              </AlertDescription>
-            </Alert>
-          )}
+        {/* TAB 1: DAFTAR AREA PARKIR */}
+        <TabsContent value="area">
+          <Card className="overflow-hidden">
+            <CardContent className="p-0">
+              {error && (
+                <div className="p-4">
+                  <Alert variant="destructive">
+                    <AlertCircle className="size-4" aria-hidden="true" />
+                    <AlertTitle>Gagal Memuat Area Parkir</AlertTitle>
+                    <AlertDescription>
+                      {error instanceof Error
+                        ? error.message
+                        : 'Terjadi kesalahan saat membaca area_parkir.'}
+                    </AlertDescription>
+                  </Alert>
+                </div>
+              )}
 
-          {isLoading ? (
-            <div className="space-y-2.5">
-              <Skeleton className="h-14 w-full" />
-              <Skeleton className="h-14 w-full" />
-            </div>
-          ) : areas.length === 0 ? (
-            <EmptyState
-              icon={MapPinned}
-              title="Belum Ada Area Parkir"
-              description="Tambahkan area parkir pertama untuk mulai mengelola kapasitas parkir kampus."
-              action={
-                <Button type="button" onClick={openCreateModal} className="min-h-11">
-                  Tambah Area Parkir
-                </Button>
-              }
-            />
-          ) : (
-            <>
-              <div className="hidden md:block">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Nama Area</TableHead>
-                      <TableHead>Jenis</TableHead>
-                      <TableHead>Okupansi</TableHead>
-                      <TableHead>Tarif Flat</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Diperbarui</TableHead>
-                      <TableHead className="text-right">Aksi</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {areas.map((area) => (
-                      <TableRow key={area.id_area}>
-                        <TableCell className="font-medium text-primary">
-                          {area.nama}
-                        </TableCell>
-                        <TableCell className="text-xs">
-                          {JENIS_AREA_LABELS[area.jenis_kendaraan]}
-                        </TableCell>
-                        <TableCell className="font-semibold tabular-nums">
-                          {area.slot_terisi} / {area.kapasitas}
-                        </TableCell>
-                        <TableCell className="tabular-nums">
-                          {formatRupiah(area.tarif_flat)}
-                        </TableCell>
-                        <TableCell>
-                          <StatusBadge kind="area" value={area.status} />
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground tabular-nums">
-                          {formatWaktuWIB(area.updated_at)}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="inline-flex items-center gap-1.5">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => openEditModal(area)}
-                              className="min-h-9"
-                            >
-                              <Edit3 className="size-3.5" aria-hidden="true" />
-                              <span>Edit</span>
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              disabled={area.slot_terisi > 0}
-                              onClick={() => setDeleteTarget(area)}
-                              aria-label={`Hapus ${area.nama}`}
-                              className="min-h-9 text-destructive hover:bg-red-50 hover:text-destructive"
-                            >
-                              <Trash2 className="size-3.5" aria-hidden="true" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-
-              <div className="space-y-3 md:hidden">
-                {areas.map((area) => (
-                  <Card key={area.id_area}>
-                    <CardContent className="space-y-3 p-4 text-xs">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <p className="font-heading text-sm font-bold text-primary">
-                            {area.nama}
-                          </p>
-                          <p className="text-muted-foreground">
-                            {JENIS_AREA_LABELS[area.jenis_kendaraan]} ·{' '}
-                            <span className="tabular-nums">
+              {isLoading ? (
+                <div className="space-y-2.5 p-4">
+                  <Skeleton className="h-14 w-full" />
+                  <Skeleton className="h-14 w-full" />
+                </div>
+              ) : areas.length === 0 ? (
+                <div className="p-4">
+                  <EmptyState
+                    icon={MapPinned}
+                    title="Belum Ada Area Parkir"
+                    description="Tambahkan area parkir pertama untuk mulai mengelola kapasitas parkir kampus."
+                    action={
+                      <Button
+                        type="button"
+                        onClick={openCreateModal}
+                        className="min-h-11"
+                      >
+                        Tambah Area
+                      </Button>
+                    }
+                  />
+                </div>
+              ) : (
+                <>
+                  <div className="hidden md:block">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Nama Area</TableHead>
+                          <TableHead>Jenis</TableHead>
+                          <TableHead>Okupansi</TableHead>
+                          <TableHead>Tarif Flat</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead>Diperbarui</TableHead>
+                          <TableHead className="text-right">Aksi</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {areas.map((area) => (
+                          <TableRow key={area.id_area}>
+                            <TableCell className="font-medium text-primary">
+                              {area.nama}
+                            </TableCell>
+                            <TableCell className="text-xs">
+                              {JENIS_AREA_LABELS[area.jenis_kendaraan]}
+                            </TableCell>
+                            <TableCell className="font-semibold tabular-nums">
+                              {area.slot_terisi} / {area.kapasitas}
+                            </TableCell>
+                            <TableCell className="tabular-nums">
                               {formatRupiah(area.tarif_flat)}
-                            </span>
-                          </p>
+                            </TableCell>
+                            <TableCell>
+                              <StatusBadge kind="area" value={area.status} />
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground tabular-nums">
+                              {formatWaktuWIB(area.updated_at)}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="inline-flex items-center gap-1.5">
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => openEditModal(area)}
+                                  className="min-h-9"
+                                >
+                                  <Edit3
+                                    className="size-3.5"
+                                    aria-hidden="true"
+                                  />
+                                  <span>Edit</span>
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  disabled={area.slot_terisi > 0}
+                                  onClick={() => setDeleteTarget(area)}
+                                  aria-label={`Hapus ${area.nama}`}
+                                  className="min-h-9 text-destructive hover:bg-red-50 hover:text-destructive"
+                                >
+                                  <Trash2
+                                    className="size-3.5"
+                                    aria-hidden="true"
+                                  />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+
+                  <div className="divide-y divide-border md:hidden">
+                    {areas.map((area) => (
+                      <div key={area.id_area} className="space-y-3 p-4 text-xs">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="font-heading text-sm font-bold text-primary">
+                              {area.nama}
+                            </p>
+                            <p className="text-muted-foreground">
+                              {JENIS_AREA_LABELS[area.jenis_kendaraan]} ·{' '}
+                              <span className="tabular-nums">
+                                {formatRupiah(area.tarif_flat)}
+                              </span>
+                            </p>
+                          </div>
+                          <StatusBadge kind="area" value={area.status} />
                         </div>
-                        <StatusBadge kind="area" value={area.status} />
+                        <p className="font-semibold text-foreground tabular-nums">
+                          Terisi: {area.slot_terisi} / {area.kapasitas} slot
+                        </p>
+                        <div className="flex gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => openEditModal(area)}
+                            className="min-h-10 flex-1"
+                          >
+                            Edit Area
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={area.slot_terisi > 0}
+                            onClick={() => setDeleteTarget(area)}
+                            className="min-h-10 text-destructive hover:bg-red-50"
+                          >
+                            Hapus
+                          </Button>
+                        </div>
                       </div>
-                      <p className="font-semibold text-foreground tabular-nums">
-                        Terisi: {area.slot_terisi} / {area.kapasitas} slot
-                      </p>
-                      <div className="flex gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => openEditModal(area)}
-                          className="min-h-10 flex-1"
-                        >
-                          Edit Area
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={area.slot_terisi > 0}
-                          onClick={() => setDeleteTarget(area)}
-                          className="min-h-10 text-destructive hover:bg-red-50"
-                        >
-                          Hapus
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            </>
-          )}
-        </CardContent>
-      </Card>
+                    ))}
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
 
-      {/* Pengaturan Sistem */}
-      <Card>
-        <CardHeader className="border-b border-border pb-4">
-          <CardTitle className="flex items-center gap-2 text-base text-primary">
-            <Settings2 className="size-4 text-campus-blue" aria-hidden="true" />
-            <span>Pengaturan Sistem Parkir &amp; Eco-Point</span>
-          </CardTitle>
-          <CardDescription>
-            Nilai ini digunakan langsung oleh database RPC saat validasi
-            kendaraan civitas dan penukaran poin.
-          </CardDescription>
-        </CardHeader>
-
-        <CardContent className="pt-5">
-          <form
-            noValidate
-            onSubmit={settingsForm.handleSubmit((values) => {
-              saveSettingsMutation.mutate(values);
-            })}
-            className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
-          >
-            <div className="space-y-1.5">
-              <Label htmlFor="set-max-veh">Batas Kendaraan Civitas</Label>
-              <Input
-                id="set-max-veh"
-                type="number"
-                className="h-11 tabular-nums"
-                {...settingsForm.register('max_kendaraan_civitas')}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="set-ev-pt">Eco-Point per Kunjungan EV</Label>
-              <Input
-                id="set-ev-pt"
-                type="number"
-                className="h-11 tabular-nums"
-                {...settingsForm.register('eco_point_per_kunjungan')}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="set-threshold">Ambang Penukaran Poin</Label>
-              <Input
-                id="set-threshold"
-                type="number"
-                className="h-11 tabular-nums"
-                {...settingsForm.register('eco_point_redeem_threshold')}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="set-redeem-val">Nominal Diskon Poin (Rp)</Label>
-              <Input
-                id="set-redeem-val"
-                type="number"
-                className="h-11 tabular-nums"
-                {...settingsForm.register('eco_point_redeem_value')}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="set-tarif">Tarif Flat Default (Rp)</Label>
-              <Input
-                id="set-tarif"
-                type="number"
-                className="h-11 tabular-nums"
-                {...settingsForm.register('tarif_flat_default')}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="set-buka">Jam Buka Operasional (WIB)</Label>
-              <Input
-                id="set-buka"
-                type="text"
-                placeholder="06:00"
-                className="h-11 font-mono tabular-nums"
-                {...settingsForm.register('jam_operasional_buka')}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="set-tutup">Jam Tutup Operasional (WIB)</Label>
-              <Input
-                id="set-tutup"
-                type="text"
-                placeholder="22:00"
-                className="h-11 font-mono tabular-nums"
-                {...settingsForm.register('jam_operasional_tutup')}
-              />
-            </div>
-
-            <div className="flex items-end">
-              <Button
-                type="submit"
-                variant="navy"
-                disabled={saveSettingsMutation.isPending}
-                className="min-h-11 w-full"
+        {/* TAB 2: PENGATURAN SISTEM */}
+        <TabsContent value="pengaturan">
+          <Card>
+            <CardContent className="pt-6">
+              <form
+                noValidate
+                onSubmit={settingsForm.handleSubmit((values) => {
+                  saveSettingsMutation.mutate(values);
+                })}
+                className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
               >
-                {saveSettingsMutation.isPending ? (
-                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                ) : (
-                  <Save className="size-4" aria-hidden="true" />
-                )}
-                <span>Simpan Pengaturan</span>
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-max-veh">Batas Kendaraan Civitas</Label>
+                  <Input
+                    id="set-max-veh"
+                    type="number"
+                    className="h-11 tabular-nums"
+                    {...settingsForm.register('max_kendaraan_civitas')}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-ev-pt">Eco-Point per Kunjungan EV</Label>
+                  <Input
+                    id="set-ev-pt"
+                    type="number"
+                    className="h-11 tabular-nums"
+                    {...settingsForm.register('eco_point_per_kunjungan')}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-threshold">Ambang Penukaran Poin</Label>
+                  <Input
+                    id="set-threshold"
+                    type="number"
+                    className="h-11 tabular-nums"
+                    {...settingsForm.register('eco_point_redeem_threshold')}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-redeem-val">
+                    Nominal Diskon Poin (Rp)
+                  </Label>
+                  <Input
+                    id="set-redeem-val"
+                    type="number"
+                    className="h-11 tabular-nums"
+                    {...settingsForm.register('eco_point_redeem_value')}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-tarif">Tarif Flat Default (Rp)</Label>
+                  <Input
+                    id="set-tarif"
+                    type="number"
+                    className="h-11 tabular-nums"
+                    {...settingsForm.register('tarif_flat_default')}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-buka">Jam Buka Operasional (WIB)</Label>
+                  <Input
+                    id="set-buka"
+                    type="text"
+                    placeholder="06:00"
+                    className="h-11 font-mono tabular-nums"
+                    {...settingsForm.register('jam_operasional_buka')}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-tutup">
+                    Jam Tutup Operasional (WIB)
+                  </Label>
+                  <Input
+                    id="set-tutup"
+                    type="text"
+                    placeholder="22:00"
+                    className="h-11 font-mono tabular-nums"
+                    {...settingsForm.register('jam_operasional_tutup')}
+                  />
+                </div>
+
+                <div className="flex items-end">
+                  <Button
+                    type="submit"
+                    variant="navy"
+                    disabled={saveSettingsMutation.isPending}
+                    className="min-h-11 w-full"
+                  >
+                    {saveSettingsMutation.isPending ? (
+                      <Loader2
+                        className="size-4 animate-spin"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Save className="size-4" aria-hidden="true" />
+                    )}
+                    <span>Simpan Pengaturan</span>
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
 
       {/* Modal Tambah / Edit Area Parkir */}
       <Dialog open={areaModalOpen} onOpenChange={setAreaModalOpen}>

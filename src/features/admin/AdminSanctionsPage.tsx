@@ -338,24 +338,25 @@ export default function AdminSanctionsPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-heading text-xl font-bold text-primary sm:text-2xl">
-            Manajemen Pelanggaran &amp; Sanksi
+            Pelanggaran &amp; Sanksi
           </h1>
           <p className="text-sm text-muted-foreground">
-            Tinjau bukti pelanggaran dan terbitkan sanksi peringatan, denda,
-            atau blokir akses gerbang.
+            Tinjau bukti pelanggaran dan kelola sanksi kendaraan.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex items-center gap-2">
           <Button
             type="button"
             variant="outline"
+            size="icon"
+            aria-label="Muat ulang pelanggaran dan sanksi"
             disabled={violationsQuery.isFetching || sanctionsQuery.isFetching}
             onClick={() => {
               void violationsQuery.refetch();
               void sanctionsQuery.refetch();
             }}
-            className="min-h-11"
+            className="size-11 shrink-0"
           >
             <RefreshCw
               className={cn(
@@ -365,7 +366,6 @@ export default function AdminSanctionsPage() {
               )}
               aria-hidden="true"
             />
-            <span>Muat Ulang</span>
           </Button>
           <Button
             type="button"
@@ -378,38 +378,39 @@ export default function AdminSanctionsPage() {
         </div>
       </div>
 
-      <div className="relative max-w-md">
-        <Search
-          className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <Input
-          type="search"
-          aria-label="Cari plat nomor, pemilik, atau lokasi"
-          placeholder="Cari plat nomor, pemilik, atau lokasi..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="h-11 pl-9"
-        />
-      </div>
-
       <Tabs defaultValue="pelanggaran">
-        <TabsList>
-          <TabsTrigger value="pelanggaran" className="min-h-10">
-            <AlertTriangle className="size-4" aria-hidden="true" />
-            <span>Daftar Pelanggaran</span>
-            <Badge variant="warning" className="tabular-nums">
-              {filteredViolations.length}
-            </Badge>
-          </TabsTrigger>
-          <TabsTrigger value="sanksi" className="min-h-10">
-            <ShieldBan className="size-4" aria-hidden="true" />
-            <span>Manajemen Sanksi</span>
-            <Badge variant="destructive" className="tabular-nums">
-              {sanctions.filter((s) => s.status === 'aktif').length} Aktif
-            </Badge>
-          </TabsTrigger>
-        </TabsList>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <TabsList>
+            <TabsTrigger value="pelanggaran" className="min-h-10">
+              <AlertTriangle className="size-4" aria-hidden="true" />
+              <span className="tabular-nums">
+                Daftar Pelanggaran ({filteredViolations.length})
+              </span>
+            </TabsTrigger>
+            <TabsTrigger value="sanksi" className="min-h-10">
+              <ShieldBan className="size-4" aria-hidden="true" />
+              <span className="tabular-nums">
+                Manajemen Sanksi (
+                {sanctions.filter((s) => s.status === 'aktif').length} aktif)
+              </span>
+            </TabsTrigger>
+          </TabsList>
+
+          <div className="relative w-full sm:max-w-xs">
+            <Search
+              className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              aria-label="Cari plat nomor, pemilik, atau lokasi"
+              placeholder="Cari plat, pemilik, atau lokasi..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="h-10 pl-9"
+            />
+          </div>
+        </div>
 
         {/* TAB 1: PELANGGARAN */}
         <TabsContent value="pelanggaran">
@@ -432,7 +433,7 @@ export default function AdminSanctionsPage() {
             />
           ) : (
             <>
-              <div className="hidden md:block">
+              <Card className="hidden overflow-hidden md:block">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -508,7 +509,7 @@ export default function AdminSanctionsPage() {
                     ))}
                   </TableBody>
                 </Table>
-              </div>
+              </Card>
 
               <div className="space-y-3 md:hidden">
                 {filteredViolations.map((v) => (
@@ -600,7 +601,7 @@ export default function AdminSanctionsPage() {
             />
           ) : (
             <>
-              <div className="hidden md:block">
+              <Card className="hidden overflow-hidden md:block">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -705,7 +706,7 @@ export default function AdminSanctionsPage() {
                     ))}
                   </TableBody>
                 </Table>
-              </div>
+              </Card>
 
               <div className="space-y-3 md:hidden">
                 {filteredSanctions.map((s) => (

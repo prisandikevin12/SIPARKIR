@@ -9,7 +9,7 @@ import {
   Banknote,
   Camera,
   CheckCircle2,
-  Clock3,
+  ChevronDown,
   Leaf,
   Loader2,
   Lock,
@@ -74,7 +74,6 @@ import {
   formatDurasiParkir,
   formatRupiah,
   formatTanggalWIB,
-  formatWaktuWIB,
   isValidPlatIndonesia,
   normalizePlatNomor,
 } from '@/lib/formatters';
@@ -239,6 +238,7 @@ export default function PetugasGatePage() {
 
   // Entry state
   const [entryScannerOpen, setEntryScannerOpen] = useState(false);
+  const [entryOptionsOpen, setEntryOptionsOpen] = useState(false);
   const [entryPhoto, setEntryPhoto] = useState<File | null>(null);
   const [entryError, setEntryError] = useState<string | null>(null);
   const [entryResult, setEntryResult] = useState<VehicleEntryResult | null>(null);
@@ -824,11 +824,10 @@ export default function PetugasGatePage() {
       {/* Header Konsol Gerbang */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="font-heading text-xl font-bold text-primary sm:text-2xl">
-              Konsol Gerbang Parkir ANPR
+              Konsol Gerbang Parkir
             </h1>
-            <Badge variant="outline">Mode Simulasi ANPR Terkontrol</Badge>
             <Badge variant={isRealtimeLive ? 'success' : 'warning'}>
               <span
                 aria-hidden="true"
@@ -837,29 +836,28 @@ export default function PetugasGatePage() {
                   isRealtimeLive ? 'bg-success' : 'bg-warning',
                 )}
               />
-              <span>
-                {isRealtimeLive ? 'Alert Real-Time Aktif' : 'Menghubungkan...'}
-              </span>
+              <span>{isRealtimeLive ? 'Real-Time' : 'Menghubungkan...'}</span>
             </Badge>
           </div>
           <p className="text-sm text-muted-foreground">
-            Pencatatan kendaraan masuk, penerbitan Karcis Digital QR, serta
-            validasi keluar dan deteksi Anti-Ghost Ticket.
+            Pencatatan kendaraan masuk, validasi keluar, dan deteksi Anti-Ghost
+            Ticket.
           </p>
         </div>
 
         <Button
           type="button"
           variant="outline"
+          size="sm"
           onClick={handleToggleAudio}
-          className="min-h-11 shrink-0"
+          className="min-h-10 shrink-0"
         >
           {audioMuted ? (
             <VolumeX className="size-4 text-muted-foreground" aria-hidden="true" />
           ) : (
             <Volume2 className="size-4 text-campus-blue" aria-hidden="true" />
           )}
-          <span>{audioMuted ? 'Audio Alert: Mute' : 'Audio Alert: Aktif'}</span>
+          <span>{audioMuted ? 'Mute' : 'Audio Aktif'}</span>
         </Button>
       </div>
 
@@ -943,95 +941,11 @@ export default function PetugasGatePage() {
               <Card>
                 <CardHeader className="pb-4">
                   <CardTitle className="text-base text-primary">
-                    Simulasi Pembacaan ANPR Masuk
+                    Gerbang Masuk (ANPR)
                   </CardTitle>
-                  <CardDescription>
-                    Masukkan plat nomor kendaraan, pilih area parkir, lalu
-                    terbitkan Karcis Digital QR (maksimal 3 langkah).
-                  </CardDescription>
                 </CardHeader>
 
-                <CardContent className="space-y-5">
-                  {/* Preset Cepat dari Data DB Nyata */}
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        Preset Cepat ANPR (Data Kendaraan Terdaftar)
-                      </p>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          const guestPlate = generateRandomGuestPlate(
-                            existingActivePlatKeys,
-                          );
-                          entryForm.setValue('plat_nomor', guestPlate, {
-                            shouldValidate: true,
-                          });
-                          setEntryResult(null);
-                          setEntryError(null);
-                        }}
-                        className="min-h-9 text-xs text-campus-blue"
-                      >
-                        <Shuffle className="size-3.5" aria-hidden="true" />
-                        <span>Plat Tamu Acak</span>
-                      </Button>
-                    </div>
-
-                    {approvedVehiclesQuery.isLoading ? (
-                      <div className="flex gap-2">
-                        <Skeleton className="h-9 w-28" />
-                        <Skeleton className="h-9 w-28" />
-                      </div>
-                    ) : approvedVehicles.length === 0 ? (
-                      <p className="text-xs text-muted-foreground">
-                        Belum ada kendaraan civitas disetujui di database. Gunakan
-                        input manual atau Plat Tamu Acak.
-                      </p>
-                    ) : (
-                      <div className="flex flex-wrap gap-2">
-                        {approvedVehicles.slice(0, 6).map((veh) => {
-                          const sanction = hasActiveBlockSanction(veh);
-                          return (
-                            <button
-                              key={veh.id_kendaraan}
-                              type="button"
-                              onClick={() => {
-                                entryForm.setValue('plat_nomor', veh.plat_nomor, {
-                                  shouldValidate: true,
-                                });
-                                setEntryResult(null);
-                                setEntryError(null);
-                              }}
-                              className={cn(
-                                'inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                                sanction.blocked
-                                  ? 'border-red-200 bg-red-50 text-destructive hover:bg-red-100'
-                                  : 'border-border bg-muted/50 text-primary hover:bg-muted',
-                              )}
-                            >
-                              <span className="font-mono font-bold tabular-nums">
-                                {veh.plat_nomor}
-                              </span>
-                              {veh.is_ev && (
-                                <Zap
-                                  className="size-3 text-success"
-                                  aria-hidden="true"
-                                />
-                              )}
-                              {sanction.blocked && (
-                                <Badge variant="destructive" className="text-[10px]">
-                                  Blokir
-                                </Badge>
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-
+                <CardContent className="space-y-4">
                   {entryError && (
                     <Alert variant="destructive">
                       <AlertCircle className="size-4" aria-hidden="true" />
@@ -1058,9 +972,7 @@ export default function PetugasGatePage() {
                   >
                     <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <Label htmlFor="entry-plat">
-                          Plat Nomor Terbaca Kamera ANPR
-                        </Label>
+                        <Label htmlFor="entry-plat">Plat Nomor</Label>
                         <Button
                           type="button"
                           variant="outline"
@@ -1070,9 +982,7 @@ export default function PetugasGatePage() {
                         >
                           <QrCode className="size-4" aria-hidden="true" />
                           <span>
-                            {entryScannerOpen
-                              ? 'Tutup Pemindai'
-                              : 'Pindai QR Kendaraan'}
+                            {entryScannerOpen ? 'Tutup Pemindai' : 'Pindai QR'}
                           </span>
                         </Button>
                       </div>
@@ -1100,57 +1010,49 @@ export default function PetugasGatePage() {
                         </p>
                       )}
 
-                      {/* Status Identifikasi Plat Real-Time */}
                       {toPlatKey(watchedEntryPlat).length >= 3 && (
                         <div className="pt-1">
                           {matchedEntryVehicle ? (
                             matchedEntrySanction.blocked ? (
-                              <Alert variant="destructive" className="py-2.5">
+                              <p className="flex items-center gap-1.5 text-xs font-medium text-destructive">
                                 <AlertTriangle
-                                  className="size-4"
-                                  aria-hidden="true"
-                                />
-                                <AlertDescription className="text-xs">
-                                  Sanksi Blokir Aktif:{' '}
-                                  {matchedEntrySanction.alasan ??
-                                    'Akses gerbang ditahan oleh Admin.'}
-                                </AlertDescription>
-                              </Alert>
-                            ) : (
-                              <div className="flex flex-wrap items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-950">
-                                <CheckCircle2
-                                  className="size-4 shrink-0 text-success"
+                                  className="size-3.5 shrink-0"
                                   aria-hidden="true"
                                 />
                                 <span>
-                                  <strong>Civitas Terdaftar:</strong>{' '}
-                                  {matchedEntryVehicle.pemilik?.nama ?? 'Pemilik'} (
-                                  {JENIS_KENDARAAN_LABELS[matchedEntryVehicle.jenis]}
-                                  )
+                                  Sanksi blokir aktif:{' '}
+                                  {matchedEntrySanction.alasan ??
+                                    'Akses ditahan Admin.'}
                                 </span>
-                                {matchedEntryVehicle.is_ev && (
-                                  <Badge variant="success">Kendaraan Listrik</Badge>
-                                )}
-                              </div>
+                              </p>
+                            ) : (
+                              <p className="flex flex-wrap items-center gap-1.5 text-xs text-emerald-800">
+                                <CheckCircle2
+                                  className="size-3.5 shrink-0 text-success"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  Civitas: {matchedEntryVehicle.pemilik?.nama ?? 'Pemilik'}{' '}
+                                  ({JENIS_KENDARAAN_LABELS[matchedEntryVehicle.jenis]})
+                                  {matchedEntryVehicle.is_ev ? ' · EV' : ''}
+                                </span>
+                              </p>
                             )
                           ) : (
-                            <div className="flex items-center gap-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-slate-800">
+                            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                               <Camera
-                                className="size-4 shrink-0 text-campus-blue"
+                                className="size-3.5 shrink-0 text-campus-blue"
                                 aria-hidden="true"
                               />
-                              <span>
-                                Plat belum terdaftar sebagai civitas. Sistem akan
-                                mencatatnya sebagai <strong>Kunjungan Tamu</strong>.
-                              </span>
-                            </div>
+                              <span>Tercatat sebagai kunjungan tamu.</span>
+                            </p>
                           )}
                         </div>
                       )}
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label htmlFor="entry-area">Area Parkir Tujuan</Label>
+                      <Label htmlFor="entry-area">Area Parkir</Label>
                       {isAreasLoading ? (
                         <Skeleton className="h-11 w-full" />
                       ) : (
@@ -1201,40 +1103,144 @@ export default function PetugasGatePage() {
                       )}
                     </div>
 
-                    {/* Field Tambahan Ringkas untuk Tamu */}
-                    {!matchedEntryVehicle && (
-                      <div className="grid grid-cols-1 gap-4 rounded-lg border border-border bg-muted/20 p-3.5 sm:grid-cols-2">
-                        <div className="space-y-1.5">
-                          <Label htmlFor="nama-tamu">
-                            Nama Tamu (Opsional)
-                          </Label>
-                          <Input
-                            id="nama-tamu"
-                            type="text"
-                            placeholder="Nama pengunjung tamu"
-                            className="h-11"
-                            {...entryForm.register('nama_tamu')}
-                          />
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label htmlFor="tujuan-tamu">
-                            Tujuan Kunjungan (Opsional)
-                          </Label>
-                          <Input
-                            id="tujuan-tamu"
-                            type="text"
-                            placeholder="Contoh: Gedung Kemala / BAAK"
-                            className="h-11"
-                            {...entryForm.register('tujuan')}
-                          />
-                        </div>
-                      </div>
-                    )}
+                    {/* Opsi Tambahan & Simulasi Demo (Collapsible, Default Tertutup) */}
+                    <div className="rounded-lg border border-border bg-muted/20">
+                      <button
+                        type="button"
+                        aria-expanded={entryOptionsOpen}
+                        onClick={() => setEntryOptionsOpen((prev) => !prev)}
+                        className="flex min-h-11 w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-medium text-primary transition-colors hover:bg-muted/40"
+                      >
+                        <span className="flex items-center gap-2">
+                          <span>Opsi Tambahan &amp; Simulasi Demo</span>
+                          {entryPhoto && (
+                            <Badge variant="outline" className="text-[10px]">
+                              1 foto
+                            </Badge>
+                          )}
+                        </span>
+                        <ChevronDown
+                          className={cn(
+                            'size-4 text-muted-foreground transition-transform',
+                            entryOptionsOpen && 'rotate-180',
+                          )}
+                          aria-hidden="true"
+                        />
+                      </button>
 
-                    <GatePhotoCapture
-                      value={entryPhoto}
-                      onChange={setEntryPhoto}
-                    />
+                      {entryOptionsOpen && (
+                        <div className="space-y-4 border-t border-border p-3.5">
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-xs font-medium text-muted-foreground">
+                                Preset Cepat ANPR
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const guestPlate = generateRandomGuestPlate(
+                                    existingActivePlatKeys,
+                                  );
+                                  entryForm.setValue('plat_nomor', guestPlate, {
+                                    shouldValidate: true,
+                                  });
+                                  setEntryResult(null);
+                                  setEntryError(null);
+                                }}
+                                className="inline-flex items-center gap-1 text-xs font-medium text-campus-blue hover:underline"
+                              >
+                                <Shuffle className="size-3" aria-hidden="true" />
+                                <span>Plat Tamu Acak</span>
+                              </button>
+                            </div>
+
+                            {approvedVehiclesQuery.isLoading ? (
+                              <Skeleton className="h-9 w-40" />
+                            ) : approvedVehicles.length > 0 ? (
+                              <div className="flex flex-wrap gap-1.5">
+                                {approvedVehicles.slice(0, 6).map((veh) => {
+                                  const sanction = hasActiveBlockSanction(veh);
+                                  return (
+                                    <button
+                                      key={veh.id_kendaraan}
+                                      type="button"
+                                      onClick={() => {
+                                        entryForm.setValue(
+                                          'plat_nomor',
+                                          veh.plat_nomor,
+                                          { shouldValidate: true },
+                                        );
+                                        setEntryResult(null);
+                                        setEntryError(null);
+                                      }}
+                                      className={cn(
+                                        'inline-flex min-h-9 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors',
+                                        sanction.blocked
+                                          ? 'border-red-200 bg-red-50 text-destructive hover:bg-red-100'
+                                          : 'border-border bg-card text-primary hover:bg-muted',
+                                      )}
+                                    >
+                                      <span className="font-mono font-semibold tabular-nums">
+                                        {veh.plat_nomor}
+                                      </span>
+                                      {veh.is_ev && (
+                                        <Zap
+                                          className="size-3 text-success"
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                      {sanction.blocked && (
+                                        <span className="text-[10px] font-semibold text-destructive">
+                                          Blokir
+                                        </span>
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            ) : (
+                              <p className="text-xs text-muted-foreground">
+                                Belum ada kendaraan civitas disetujui.
+                              </p>
+                            )}
+                          </div>
+
+                          {!matchedEntryVehicle && (
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                              <div className="space-y-1.5">
+                                <Label htmlFor="nama-tamu">
+                                  Nama Tamu (Opsional)
+                                </Label>
+                                <Input
+                                  id="nama-tamu"
+                                  type="text"
+                                  placeholder="Nama pengunjung"
+                                  className="h-10"
+                                  {...entryForm.register('nama_tamu')}
+                                />
+                              </div>
+                              <div className="space-y-1.5">
+                                <Label htmlFor="tujuan-tamu">
+                                  Tujuan (Opsional)
+                                </Label>
+                                <Input
+                                  id="tujuan-tamu"
+                                  type="text"
+                                  placeholder="Contoh: BAAK / Gedung Kemala"
+                                  className="h-10"
+                                  {...entryForm.register('tujuan')}
+                                />
+                              </div>
+                            </div>
+                          )}
+
+                          <GatePhotoCapture
+                            value={entryPhoto}
+                            onChange={setEntryPhoto}
+                          />
+                        </div>
+                      )}
+                    </div>
 
                     <Button
                       type="submit"
@@ -1252,7 +1258,7 @@ export default function PetugasGatePage() {
                       <span>
                         {entryMutation.isPending
                           ? 'Memproses Gerbang Masuk...'
-                          : 'Catat Masuk & Terbitkan Karcis QR'}
+                          : 'Catat Masuk & Terbitkan QR'}
                       </span>
                     </Button>
                   </form>
@@ -1330,12 +1336,8 @@ export default function PetugasGatePage() {
               <Card>
                 <CardHeader className="pb-4">
                   <CardTitle className="text-base text-primary">
-                    Validasi Keluar &amp; Deteksi Anti-Ghost Ticket
+                    Validasi Keluar &amp; QR
                   </CardTitle>
-                  <CardDescription>
-                    Pindai QR Karcis Digital (atau pilih transaksi aktif), lalu
-                    masukkan plat fisik pembacaan kamera ANPR keluar.
-                  </CardDescription>
                 </CardHeader>
 
                 <CardContent className="space-y-4">
@@ -1363,9 +1365,7 @@ export default function PetugasGatePage() {
                   >
                     <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <Label htmlFor="exit-kode">
-                          Kode Tiket / Token Tamu (QR)
-                        </Label>
+                        <Label htmlFor="exit-kode">Kode Tiket / Token QR</Label>
                         <Button
                           type="button"
                           variant="outline"
@@ -1375,9 +1375,7 @@ export default function PetugasGatePage() {
                         >
                           <QrCode className="size-4" aria-hidden="true" />
                           <span>
-                            {scannerOpen
-                              ? 'Tutup Pemindai'
-                              : 'Pindai QR Kamera / File'}
+                            {scannerOpen ? 'Tutup Pemindai' : 'Pindai QR'}
                           </span>
                         </Button>
                       </div>
@@ -1401,7 +1399,7 @@ export default function PetugasGatePage() {
 
                     <div className="space-y-1.5">
                       <Label htmlFor="exit-plat">
-                        Plat Nomor Fisik (ANPR Gerbang Keluar)
+                        Plat Nomor Keluar (ANPR)
                       </Label>
                       <Input
                         id="exit-plat"
@@ -1428,11 +1426,9 @@ export default function PetugasGatePage() {
                       )}
 
                       {matchedExitTransaction && (
-                        <div className="flex flex-wrap items-center gap-2 pt-1">
-                          <Button
+                        <div className="flex flex-wrap items-center gap-4 pt-0.5 text-xs">
+                          <button
                             type="button"
-                            variant="outline"
-                            size="sm"
                             onClick={() => {
                               exitForm.setValue(
                                 'plat_anpr',
@@ -1440,20 +1436,12 @@ export default function PetugasGatePage() {
                                 { shouldValidate: true },
                               );
                             }}
-                            className="min-h-9 text-xs"
+                            className="font-medium text-campus-blue hover:underline"
                           >
-                            <CheckCircle2
-                              className="size-3.5 text-success"
-                              aria-hidden="true"
-                            />
-                            <span>
-                              Samakan Plat Tiket ({matchedExitTransaction.plat_masuk})
-                            </span>
-                          </Button>
-                          <Button
+                            Samakan plat ({matchedExitTransaction.plat_masuk})
+                          </button>
+                          <button
                             type="button"
-                            variant="outline"
-                            size="sm"
                             onClick={() => {
                               exitForm.setValue(
                                 'plat_anpr',
@@ -1463,14 +1451,10 @@ export default function PetugasGatePage() {
                                 { shouldValidate: true },
                               );
                             }}
-                            className="min-h-9 border-red-200 text-xs text-destructive hover:bg-red-50 hover:text-destructive"
+                            className="font-medium text-destructive/80 hover:text-destructive hover:underline"
                           >
-                            <ShieldAlert
-                              className="size-3.5"
-                              aria-hidden="true"
-                            />
-                            <span>Uji Mismatch (Anti-Ghost)</span>
-                          </Button>
+                            Uji mismatch (Anti-Ghost)
+                          </button>
                         </div>
                       )}
                     </div>
@@ -1491,8 +1475,8 @@ export default function PetugasGatePage() {
                       )}
                       <span>
                         {validateExitMutation.isPending
-                          ? 'Memvalidasi Tiket & Plat...'
-                          : 'Validasi Tiket & Plat Keluar'}
+                          ? 'Memvalidasi...'
+                          : 'Validasi'}
                       </span>
                     </Button>
                   </form>
@@ -1677,9 +1661,17 @@ export default function PetugasGatePage() {
                   <CardTitle className="text-base text-primary">
                     Kendaraan di Dalam Area
                   </CardTitle>
-                  <CardDescription>
-                    Klik Proses Keluar untuk mengisi form validasi gerbang.
-                  </CardDescription>
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                    <span>
+                      {txCounts.aktif} aktif · {txCounts.menungguBayar} menunggu
+                      bayar
+                    </span>
+                    {txCounts.anomali > 0 && (
+                      <Badge variant="destructive" className="text-[11px]">
+                        {txCounts.anomali} anomali
+                      </Badge>
+                    )}
+                  </div>
                 </div>
                 <Button
                   type="button"
@@ -1689,7 +1681,7 @@ export default function PetugasGatePage() {
                   onClick={() => {
                     void activeTransactionsQuery.refetch();
                   }}
-                  className="size-10"
+                  className="size-9"
                 >
                   <RefreshCw
                     className={cn(
@@ -1701,34 +1693,18 @@ export default function PetugasGatePage() {
                 </Button>
               </div>
 
-              {/* Ringkasan Status */}
-              <div className="flex flex-wrap gap-2 pt-2">
-                <Badge variant="outline" className="tabular-nums">
-                  Aktif: {txCounts.aktif}
-                </Badge>
-                <Badge variant="warning" className="tabular-nums">
-                  Menunggu Bayar: {txCounts.menungguBayar}
-                </Badge>
-                <Badge
-                  variant={txCounts.anomali > 0 ? 'destructive' : 'outline'}
-                  className="tabular-nums"
-                >
-                  Anomali: {txCounts.anomali}
-                </Badge>
-              </div>
-
               <div className="relative pt-2">
                 <Search
-                  className="pointer-events-none absolute left-3 top-5.5 size-4 text-muted-foreground"
+                  className="pointer-events-none absolute left-3 top-5 size-4 text-muted-foreground"
                   aria-hidden="true"
                 />
                 <Input
                   type="search"
                   aria-label="Cari plat nomor, kode tiket, atau token tamu"
-                  placeholder="Cari plat, kode tiket, atau area..."
+                  placeholder="Cari plat, tiket, atau area..."
                   value={txSearch}
                   onChange={(e) => setTxSearch(e.target.value)}
-                  className="h-11 pl-9"
+                  className="h-10 pl-9"
                 />
               </div>
             </CardHeader>
@@ -1747,9 +1723,9 @@ export default function PetugasGatePage() {
 
               {activeTransactionsQuery.isLoading ? (
                 <div className="space-y-2.5">
-                  <Skeleton className="h-20 w-full" />
-                  <Skeleton className="h-20 w-full" />
-                  <Skeleton className="h-20 w-full" />
+                  <Skeleton className="h-16 w-full" />
+                  <Skeleton className="h-16 w-full" />
+                  <Skeleton className="h-16 w-full" />
                 </div>
               ) : filteredTransactions.length === 0 ? (
                 <EmptyState
@@ -1758,74 +1734,60 @@ export default function PetugasGatePage() {
                   description={
                     txSearch
                       ? 'Tidak ada transaksi aktif yang cocok dengan pencarian Anda.'
-                      : 'Belum ada kendaraan yang tercatat berada di dalam area parkir.'
+                      : 'Belum ada kendaraan yang tercatat di dalam area parkir.'
                   }
                 />
               ) : (
-                <ul className="max-h-[540px] space-y-2.5 overflow-y-auto pr-1">
+                <ul className="max-h-[540px] divide-y divide-border overflow-y-auto rounded-lg border border-border">
                   {filteredTransactions.map((tx) => {
                     const isAnomaly = tx.status === 'anomali';
                     return (
                       <li
                         key={tx.id_transaksi}
                         className={cn(
-                          'space-y-2 rounded-lg border p-3.5',
-                          isAnomaly
-                            ? 'border-red-300 bg-red-50/70'
-                            : 'border-border bg-card',
+                          'flex items-center justify-between gap-3 px-3.5 py-2.5',
+                          isAnomaly ? 'bg-red-50/70' : 'bg-card',
                         )}
                       >
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-heading text-sm font-bold text-primary tabular-nums">
-                                {tx.plat_masuk}
-                              </span>
-                              <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                                {tx.kode_tiket}
-                              </span>
-                            </div>
-                            <p className="mt-0.5 text-xs text-muted-foreground">
-                              {tx.area?.nama ?? 'Area Kampus'} ·{' '}
-                              {tx.kunjungan_tamu
-                                ? `Tamu (${tx.kunjungan_tamu.nama})`
-                                : tx.kendaraan?.merek ?? 'Civitas'}
-                            </p>
-                          </div>
-                          <StatusBadge kind="transaksi" value={tx.status} />
-                        </div>
-
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                          <span className="inline-flex items-center gap-1 tabular-nums">
-                            <Clock3 className="size-3.5" aria-hidden="true" />
-                            <span>
-                              Masuk {formatWaktuWIB(tx.waktu_masuk)} (
-                              {formatDurasiParkir(tx.waktu_masuk)})
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-heading text-sm font-bold text-primary tabular-nums">
+                              {tx.plat_masuk}
                             </span>
-                          </span>
-
-                          {isAnomaly ? (
-                            <Button
-                              type="button"
-                              variant="destructive"
-                              size="sm"
-                              onClick={() => setResolveTarget(tx)}
-                              className="min-h-9"
-                            >
-                              Selesaikan Anomali
-                            </Button>
-                          ) : (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleSelectTransactionForExit(tx)}
-                              className="min-h-9"
-                            >
-                              Proses Keluar
-                            </Button>
-                          )}
+                            <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                              {tx.kode_tiket}
+                            </span>
+                            {tx.status !== 'aktif' && (
+                              <StatusBadge kind="transaksi" value={tx.status} />
+                            )}
+                          </div>
+                          <p className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums">
+                            {tx.area?.nama ?? 'Area Kampus'} ·{' '}
+                            {formatDurasiParkir(tx.waktu_masuk)}
+                          </p>
                         </div>
+
+                        {isAnomaly ? (
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            onClick={() => setResolveTarget(tx)}
+                            className="min-h-9 shrink-0"
+                          >
+                            Selesaikan
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleSelectTransactionForExit(tx)}
+                            className="min-h-9 shrink-0"
+                          >
+                            Keluar
+                          </Button>
+                        )}
                       </li>
                     );
                   })}

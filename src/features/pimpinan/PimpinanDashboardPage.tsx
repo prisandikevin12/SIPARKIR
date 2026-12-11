@@ -34,7 +34,6 @@ import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -73,9 +72,9 @@ import {
 type PeriodKey = '7d' | '30d' | 'all';
 
 const PERIOD_OPTIONS: Array<{ value: PeriodKey; label: string }> = [
-  { value: '7d', label: '7 Hari Terakhir' },
-  { value: '30d', label: '30 Hari Terakhir' },
-  { value: 'all', label: 'Semua Waktu' },
+  { value: '7d', label: '7 Hari' },
+  { value: '30d', label: '30 Hari' },
+  { value: 'all', label: 'Semua' },
 ];
 
 interface ExecTransactionRow {
@@ -423,11 +422,10 @@ export default function PimpinanDashboardPage() {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="font-heading text-xl font-bold text-primary sm:text-2xl">
-            Dashboard Eksekutif &amp; Laporan Terpadu
+            Dashboard Eksekutif
           </h1>
           <p className="text-sm text-muted-foreground">
-            Rekapitulasi okupansi parkir, pendapatan non-tunai/tunai, dan
-            kepatuhan berdasarkan data database aktual.
+            Ringkasan okupansi, pendapatan, dan kepatuhan parkir kampus.
           </p>
         </div>
 
@@ -477,7 +475,7 @@ export default function PimpinanDashboardPage() {
           >
             <FileSpreadsheet className="size-4" aria-hidden="true" />
             <span>
-              {isExportingExcel ? 'Menyiapkan Excel...' : 'Ekspor Excel (.xlsx)'}
+              {isExportingExcel ? 'Menyiapkan...' : 'Ekspor Excel'}
             </span>
           </Button>
 
@@ -516,8 +514,8 @@ export default function PimpinanDashboardPage() {
         </Alert>
       )}
 
-      {/* 4 KPI Cards dari Data Nyata */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* 4 KPI Cards dalam 1 Baris */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardContent className="p-5">
             <div className="flex items-center justify-between gap-2">
@@ -619,9 +617,6 @@ export default function PimpinanDashboardPage() {
               <TrendingUp className="size-4 text-campus-blue" aria-hidden="true" />
               <span>Tren Transaksi Harian ({periodLabel})</span>
             </CardTitle>
-            <CardDescription>
-              Jumlah kendaraan masuk per hari berdasarkan waktu masuk (WIB).
-            </CardDescription>
           </CardHeader>
           <CardContent>
             {txQuery.isLoading ? (
@@ -669,11 +664,8 @@ export default function PimpinanDashboardPage() {
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base text-primary">
               <Coins className="size-4 text-success" aria-hidden="true" />
-              <span>Komposisi Pendapatan per Metode</span>
+              <span>Komposisi Pendapatan ({periodLabel})</span>
             </CardTitle>
-            <CardDescription>
-              Perbandingan nominal QRIS Sandbox vs Tunai ({periodLabel}).
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {paymentsQuery.isLoading ? (
@@ -709,8 +701,8 @@ export default function PimpinanDashboardPage() {
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
-                <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-3 text-xs">
-                  <div className="flex items-center justify-between">
+                <div className="divide-y divide-border border-t border-border pt-2 text-xs">
+                  <div className="flex items-center justify-between py-2">
                     <span className="font-medium text-foreground">
                       QRIS Sandbox
                     </span>
@@ -718,19 +710,19 @@ export default function PimpinanDashboardPage() {
                       {formatRupiah(metrics.pendapatanQris)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between py-2">
                     <span className="font-medium text-foreground">Tunai</span>
                     <span className="font-semibold text-primary tabular-nums">
                       {formatRupiah(metrics.pendapatanTunai)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between border-t border-border pt-2">
+                  <div className="flex items-center justify-between pt-2">
                     <span className="font-medium text-foreground">
                       Gratis Eco-Point (Rp0)
                     </span>
-                    <Badge variant="success" className="tabular-nums">
+                    <span className="font-semibold text-success tabular-nums">
                       {metrics.ecoFreeCount} kunjungan
-                    </Badge>
+                    </span>
                   </div>
                 </div>
               </>
@@ -743,11 +735,8 @@ export default function PimpinanDashboardPage() {
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base text-primary">
-            Komposisi Slot Terpakai &amp; Tersedia per Area Parkir
+            Komposisi Slot per Area Parkir
           </CardTitle>
-          <CardDescription>
-            Data langsung dari status slot terkini setiap zona kampus.
-          </CardDescription>
         </CardHeader>
         <CardContent>
           {isSlotsLoading ? (

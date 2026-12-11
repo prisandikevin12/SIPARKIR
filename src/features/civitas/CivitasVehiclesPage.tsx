@@ -275,11 +275,11 @@ export default function CivitasVehiclesPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-heading text-xl font-bold text-primary sm:text-2xl">
-            Kendaraan Saya &amp; QR Unik
+            Kendaraan Saya
           </h1>
-          <p className="text-sm text-muted-foreground">
-            Kelola kendaraan terdaftar, pantau status verifikasi STNK, dan unduh QR
-            kendaraan Anda.
+          <p className="text-sm text-muted-foreground tabular-nums">
+            Kelola kendaraan, verifikasi STNK, dan QR unik · Kuota aktif{' '}
+            {activeCount} / {settings.maxKendaraanCivitas} unit.
           </p>
         </div>
 
@@ -293,23 +293,23 @@ export default function CivitasVehiclesPage() {
           className="min-h-11 bg-campus-blue text-white hover:bg-campus-blue/90"
         >
           <Plus className="size-4" aria-hidden="true" />
-          <span>Daftarkan Kendaraan</span>
+          <span>Ajukan Kendaraan</span>
         </Button>
       </div>
 
-      {/* Info Batas Kendaraan Aktif */}
-      <Alert variant={quotaReached ? 'warning' : 'info'}>
-        <Info className="size-4" aria-hidden="true" />
-        <AlertTitle className="tabular-nums">
-          Kuota Kendaraan Aktif Civitas: {activeCount} /{' '}
-          {settings.maxKendaraanCivitas} unit
-        </AlertTitle>
-        <AlertDescription>
-          {quotaReached
-            ? 'Batas maksimal kendaraan aktif (menunggu atau disetujui) telah tercapai sesuai pengaturan sistem Administrator.'
-            : 'Dokumen STNK disimpan di ruang privat dan hanya dapat dilihat oleh Anda serta Administrator verifikator.'}
-        </AlertDescription>
-      </Alert>
+      {quotaReached && (
+        <Alert variant="warning">
+          <Info className="size-4" aria-hidden="true" />
+          <AlertTitle className="tabular-nums">
+            Kuota Kendaraan Aktif Penuh ({activeCount} /{' '}
+            {settings.maxKendaraanCivitas})
+          </AlertTitle>
+          <AlertDescription>
+            Hapus pengajuan yang menunggu atau ditolak jika ingin mendaftarkan
+            kendaraan baru.
+          </AlertDescription>
+        </Alert>
+      )}
 
       {vehiclesQuery.isError && (
         <Alert variant="destructive">
@@ -379,10 +379,10 @@ export default function CivitasVehiclesPage() {
                 {vehicle.status === 'disetujui' && vehicle.kode_qr && (
                   <QrTicketCard
                     title="QR Kendaraan Civitas"
-                    subtitle="Gunakan QR ini untuk identifikasi cepat di gerbang kampus"
                     code={vehicle.kode_qr}
                     downloadFileName={`qr-${vehicle.plat_nomor}`}
-                    size={172}
+                    size={168}
+                    className="border-0 bg-muted/30 shadow-none"
                     metadata={[
                       { label: 'Plat Nomor', value: vehicle.plat_nomor },
                       {
