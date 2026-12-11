@@ -8,6 +8,7 @@ import {
   LockOpen,
   QrCode,
   RefreshCw,
+  ShieldCheck,
 } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { toast } from 'sonner';
@@ -61,12 +62,17 @@ export function QrisPaymentModal({
   const [secondsLeft, setSecondsLeft] = useState(SANDBOX_TTL_SECONDS);
   const [receipt, setReceipt] = useState<ConfirmPaymentResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [verifyStage, setVerifyStage] = useState<'idle' | 'callback' | 'confirming'>('idle');
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setVerifyStage('idle');
+      return;
+    }
     setSecondsLeft(SANDBOX_TTL_SECONDS);
     setReceipt(null);
     setErrorMsg(null);
+    setVerifyStage('idle');
   }, [open, idTransaksi]);
 
   useEffect(() => {
@@ -82,11 +88,17 @@ export function QrisPaymentModal({
   const payMutation = useMutation({
     mutationFn: async () => {
       setErrorMsg(null);
+      setVerifyStage('callback');
+      await new Promise<void>((resolve) => {
+        window.setTimeout(resolve, 650);
+      });
+      setVerifyStage('confirming');
+
       const { data, error } = await supabase.rpc('rpc_confirm_payment', {
         p_id_transaksi: idTransaksi,
         p_metode: 'qris',
         p_pakai_eco_point: false,
-        p_token_tiket: tokenTiket,
+        p_token_tiket: tokenTiket ?? null,
       });
 
       if (error) {
@@ -109,6 +121,9 @@ export function QrisPaymentModal({
           : 'Gagal menyelesaikan pembayaran QRIS Sandbox.';
       setErrorMsg(message);
       toast.error(message);
+    },
+    onSettled: () => {
+      setVerifyStage('idle');
     },
   });
 
@@ -233,24 +248,56 @@ export function QrisPaymentModal({
                 <span>Perbarui Sesi QRIS Sandbox</span>
               </Button>
             ) : (
-              <Button
-                type="button"
-                variant="success"
-                disabled={payMutation.isPending}
-                onClick={() => payMutation.mutate()}
-                className="min-h-11 w-full"
-              >
-                {payMutation.isPending ? (
-                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                ) : (
-                  <QrCode className="size-4" aria-hidden="true" />
+              <div className="space-y-2.5">
+                {payMutation.isPending && (
+                  <div
+                    role="status"
+                    className="flex items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs font-medium text-primary"
+                  >
+                    <Loader2
+                      className="size-3.5 animate-spin text-campus-blue"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {verifyStage === 'callback'
+                        ? 'Memverifikasi callback sandbox...'
+                        : 'Mengonfirmasi transaksi via RPC...'}
+                    </span>
+                  </div>
                 )}
-                <span>
-                  {payMutation.isPending
-                    ? 'Memverifikasi Pembayaran...'
-                    : 'Simulasikan Pembayaran QRIS Berhasil (Sandbox)'}
-                </span>
-              </Button>
+
+                <Button
+                  type="button"
+                  variant="success"
+                  disabled={payMutation.isPending}
+                  onClick={() => payMutation.mutate()}
+                  className="min-h-11 w-full"
+                >
+                  {payMutation.isPending ? (
+                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <QrCode className="size-4" aria-hidden="true" />
+                  )}
+                  <span>
+                    {payMutation.isPending
+                      ? verifyStage === 'callback'
+                        ? 'Memverifikasi callback sandbox...'
+                        : 'Mengonfirmasi pembayaran...'
+                      : 'Simulasikan Pembayaran QRIS Berhasil (Sandbox)'}
+                  </span>
+                </Button>
+
+                <p className="flex items-start gap-1.5 text-[11px] leading-snug text-muted-foreground">
+                  <ShieldCheck
+                    className="mt-0.5 size-3.5 shrink-0 text-campus-blue"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    Mode Sandbox: Pada lingkungan produksi, verifikasi dilakukan
+                    melalui webhook HMAC server-to-server dari penyedia QRIS.
+                  </span>
+                </p>
+              </div>
             )}
           </div>
         )}

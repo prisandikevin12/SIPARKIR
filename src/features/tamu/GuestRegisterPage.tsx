@@ -11,6 +11,7 @@ import {
   Loader2,
   ParkingSquare,
   Search,
+  ShieldCheck,
   Ticket,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -50,6 +51,29 @@ import {
 } from '@/types/domain';
 
 const RECENT_GUEST_TOKENS_KEY = 'siparkir_recent_guest_tokens';
+const LAST_GUEST_SUBMIT_KEY = 'siparkir_guest_last_submit_at';
+const GUEST_COOLDOWN_SECONDS = 15;
+
+function getRemainingCooldownSeconds(): number {
+  try {
+    const raw = window.localStorage.getItem(LAST_GUEST_SUBMIT_KEY);
+    if (!raw) return 0;
+    const lastMs = Number(raw);
+    if (!Number.isFinite(lastMs)) return 0;
+    const elapsedSec = Math.floor((Date.now() - lastMs) / 1000);
+    return Math.max(0, GUEST_COOLDOWN_SECONDS - elapsedSec);
+  } catch {
+    return 0;
+  }
+}
+
+function saveLastGuestSubmitTime(): void {
+  try {
+    window.localStorage.setItem(LAST_GUEST_SUBMIT_KEY, String(Date.now()));
+  } catch {
+    // Abaikan jika penyimpanan lokal dibatasi
+  }
+}
 
 interface RecentGuestTokenItem {
   token_tiket: string;
@@ -109,6 +133,10 @@ export default function GuestRegisterPage() {
   const { areas, isLoading: isAreasLoading } = useRealtimeSlots();
 
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [honeypot, setHoneypot] = useState('');
+  const [cooldownSeconds, setCooldownSeconds] = useState<number>(() =>
+    getRemainingCooldownSeconds(),
+  );
   const [lookupToken, setLookupToken] = useState('');
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [recentTokens, setRecentTokens] = useState<RecentGuestTokenItem[]>(() =>
@@ -142,7 +170,27 @@ export default function GuestRegisterPage() {
     }
   }, [areas, currentAreaId, form]);
 
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldownSeconds(getRemainingCooldownSeconds());
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownSeconds]);
+
   const onSubmit = async (values: GuestFormValues) => {
+    // Jebakan honeypot bot: hentikan diam-diam tanpa memanggil backend
+    if (honeypot.trim().length > 0) {
+      return;
+    }
+
+    if (cooldownSeconds > 0) {
+      setSubmitError(
+        `Mohon tunggu ${cooldownSeconds} detik sebelum mengirim pendaftaran kunjungan baru.`,
+      );
+      return;
+    }
+
     if (!isSupabaseConfigured) {
       setSubmitError('Konfigurasi Supabase belum tersedia pada environment.');
       return;
@@ -162,6 +210,9 @@ export default function GuestRegisterPage() {
       setSubmitError(error.message);
       return;
     }
+
+    saveLastGuestSubmitTime();
+    setCooldownSeconds(GUEST_COOLDOWN_SECONDS);
 
     const result = data as unknown as GuestVisitRegistrationResult;
     setRecentTokens(
@@ -237,6 +288,22 @@ export default function GuestRegisterPage() {
                 onSubmit={form.handleSubmit(onSubmit)}
                 className="space-y-4"
               >
+                {/* Honeypot anti-bot tersembunyi */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none fixed -left-[9999px] top-0 h-0 w-0 overflow-hidden opacity-0"
+                >
+                  <label htmlFor="guest-company-website">Situs Web</label>
+                  <input
+                    id="guest-company-website"
+                    name="company_website"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={honeypot}
+                    onChange={(e) => setHoneypot(e.target.value)}
+                  />
+                </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="tamu-plat">Plat Nomor Kendaraan</Label>
                   <Input
@@ -350,7 +417,7 @@ export default function GuestRegisterPage() {
 
                 <Button
                   type="submit"
-                  disabled={form.formState.isSubmitting}
+                  disabled={form.formState.isSubmitting || cooldownSeconds > 0}
                   className="min-h-11 w-full bg-campus-blue text-white hover:bg-campus-blue/90"
                 >
                   {form.formState.isSubmitting ? (
@@ -361,9 +428,22 @@ export default function GuestRegisterPage() {
                   <span>
                     {form.formState.isSubmitting
                       ? 'Menerbitkan Karcis Digital...'
-                      : 'Daftar & Terbitkan Karcis Digital QR'}
+                      : cooldownSeconds > 0
+                        ? `Tunggu ${cooldownSeconds} detik...`
+                        : 'Daftar & Terbitkan Karcis Digital QR'}
                   </span>
                 </Button>
+
+                <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
+                  <ShieldCheck
+                    className="size-3.5 shrink-0 text-success"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    Formulir dilindungi validasi anti-spam dan batas pendaftaran
+                    otomatis.
+                  </span>
+                </p>
               </form>
             </CardContent>
           </Card>
